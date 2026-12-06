@@ -1,0 +1,12 @@
+/* JD WorkSpace Phase 1 isolated stylesheet foundation */
+:root {
+  --ws-deep: #023047;
+  --ws-navy: #064b68;
+  --ws-cyan: #219ebc;
+  --ws-sky: #8ecae6;
+  --ws-gold: #ffb703;
+  --ws-orange: #fb8500;
+  --ws-paper: #f4f9fb;
+  --ws-line: #d8e8ee;
+  --ws-muted: #527080;
+}
