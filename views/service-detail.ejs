@@ -1,0 +1,39 @@
+<%- include('partials/header', { title, description, canonical, faqItems }) %>
+<%- include('partials/nav', { satEnabled, collegeTrainingEnabled, coursesEnabled }) %>
+<main class="inner-page service-detail-page">
+  <section class="page-hero">
+    <div class="page-hero-copy reveal">
+      <p class="kicker light"><span></span> IT SERVICES / PUNE</p>
+      <h1><%= heading %></h1>
+      <p class="hero-lead"><%= intro %></p>
+      <div class="hero-actions"><a class="btn btn-acid" href="/contact#page-enquiry">Request a consultation <i class="bi bi-arrow-up-right"></i></a><a class="under-link" href="tel:+918308035049">Call +91 83080 35049 <i class="bi bi-telephone"></i></a></div>
+    </div>
+    <div class="page-hero-mark reveal"><i class="bi <%= icon %>"></i><span>JDS / <%= name.toUpperCase() %></span></div>
+  </section>
+  <section class="section service-detail-overview reveal">
+    <div><p class="kicker"><span></span> BUILT AROUND YOUR GOALS</p><h2>A practical plan<br><em>for your team.</em></h2></div>
+    <p><%= context %></p>
+  </section>
+  <% if (slug === 'website-design-development') { const gallery = ['/Photo%20(3).jpeg', '/Photo%20(4).jpeg', '/Photo%20(5).jpeg', '/Photo%20(6).jpeg']; %>
+    <section class="section service-showcase reveal" aria-label="Jay Dynamic Solutions team and learning photos"><div class="service-showcase-heading"><p class="kicker"><span></span> PEOPLE BEHIND THE WORK</p><h2>Learning and building<br><em>in motion.</em></h2><p>A few moments from the Jay Dynamic Solutions team and learning community.</p></div><div class="home-slider service-gallery" data-slider><div class="slider-track"><% gallery.forEach((photo, index) => { %><figure class="slide <%= index === 0 ? 'is-active' : '' %>"><img src="<%= photo %>" alt="Jay Dynamic Solutions team and learning community in Pune, photo <%= index + 1 %>" loading="lazy"></figure><% }) %></div><div class="slider-overlay"><span>JDS / IN THE FIELD</span><b>Learn. Build. Move.</b></div><div class="slider-controls"><button type="button" data-slide="prev" aria-label="Previous team photo"><i class="bi bi-arrow-left"></i></button><span><b data-slide-count>01</b> / <%= String(gallery.length).padStart(2, '0') %></span><button type="button" data-slide="next" aria-label="Next team photo"><i class="bi bi-arrow-right"></i></button></div><div class="slider-dots" role="tablist" aria-label="Choose a team photo"><% gallery.forEach((photo, index) => { %><button type="button" role="tab" aria-label="Show team photo <%= index + 1 %>" aria-selected="<%= index === 0 ? 'true' : 'false' %>" class="<%= index === 0 ? 'is-active' : '' %>" data-slide-to="<%= index %>"></button><% }) %></div></div></section>
+  <% } %>
+  <section class="section service-detail-includes reveal">
+    <div class="section-intro"><p class="kicker"><span></span> PLAN THE RIGHT SCOPE</p><h2>What we can<br><em>scope together.</em></h2><p>These are options to consider. Final features and delivery details are agreed to match your requirements.</p></div>
+    <ul class="service-detail-list"><% includes.forEach((item, index) => { %><li><span><%= String(index + 1).padStart(2, '0') %></span><%= item %></li><% }) %></ul>
+  </section>
+  <% if (consideration) { %><section class="section service-detail-consideration reveal"><div><p class="kicker"><span></span> CHOOSE THE RIGHT APPROACH</p><h2><%= consideration.title %></h2></div><p><%= consideration.body %></p></section><% } %>
+  <section class="section service-detail-process reveal">
+    <div class="section-intro"><p class="kicker"><span></span> HOW WE WORK</p><h2>Our <%= name.toLowerCase() %><br><em>process.</em></h2></div>
+    <div class="service-process-steps"><% processSteps.forEach((step, index) => { %><article><b><%= String(index + 1).padStart(2, '0') %></b><h3><%= step[0] %></h3><p><%= step[1] %></p></article><% }) %></div>
+  </section>
+  <% if (relatedServices.length) { %><section class="section related-courses reveal"><div class="section-intro"><p class="kicker"><span></span> RELATED SERVICES</p><h2>Explore connected<br><em>solutions.</em></h2></div><div class="related-course-links"><% relatedServices.forEach(item => { %><a href="/services/<%= item.slug %>"><i class="bi <%= item.icon %>"></i><span><b><%= item.name %></b><small>IT Services</small></span><i class="bi bi-arrow-up-right"></i></a><% }) %></div></section><% } %>
+  <section class="section service-detail-faq reveal">
+    <div class="section-intro"><p class="kicker"><span></span> FAQ</p><h2>Questions,<br><em>answered.</em></h2></div>
+    <div class="home-faq-list"><% faqItems.forEach(item => { %><details><summary><%= item.question %></summary><p><%= item.answer %></p></details><% }) %></div>
+  </section>
+  <section class="section enquiry page-enquiry reveal" id="service-enquiry">
+    <div class="enquiry-copy"><p class="kicker light"><span></span> START A CONVERSATION</p><h2>Let’s discuss<br><em><%= name.toLowerCase() %>.</em></h2><p>Tell us what you’re looking to achieve. We’ll help you understand a practical next step.</p><div class="contact-chip"><i class="bi bi-chat-square-text"></i><span><b>Usually replies within a day</b><small>+91 83080 35049</small></span></div></div>
+    <form class="form-card" action="/enquiry" method="post" data-whatsapp-form><h3>Service enquiry</h3><input type="hidden" name="returnTo" value="/services/<%= slug %>"><input type="hidden" name="source" value="<%= name %>"><input type="hidden" name="type" value="IT Services"><input type="hidden" name="domain" value="<%= name %>"><label>Full name<input name="fullName" required placeholder="Your name"></label><div class="form-row"><label>Email<input type="email" name="email" required placeholder="you@example.com"></label><label>Phone<input name="phone" required placeholder="+91 83080 35049"></label></div><label>Tell us about your requirement<textarea name="message" rows="4" required placeholder="What would you like to build or improve?"></textarea></label><div class="enquiry-actions"><button class="btn btn-acid" type="submit">Send enquiry <i class="bi bi-arrow-up-right"></i></button><button class="whatsapp-enquiry" type="button" data-whatsapp-enquiry><i class="bi bi-whatsapp"></i> Ask for more info</button></div></form>
+  </section>
+</main>
+<%- include('partials/footer') %>

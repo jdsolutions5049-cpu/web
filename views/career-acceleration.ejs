@@ -3,32 +3,18 @@
 <main class="inner-page">
   <section class="page-hero">
     <div class="page-hero-copy reveal">
-      <p class="kicker light"><span></span> COURSES & INTERNSHIPS</p>
-      <h1>IT Internships & Career<br><em>Programs in Pune</em></h1>
-      <p class="hero-lead">Build practical skills through focused courses and hands-on internship programs. Find a starting point that fits what you want to learn next.</p>
-      <div class="hero-actions"><a class="btn btn-acid" href="#career-opportunities">View openings <i class="bi bi-arrow-down"></i></a><a class="under-link" href="#career-internships">Explore internships <i class="bi bi-arrow-down-right"></i></a></div>
+      <p class="kicker light"><span></span> CAREERS AT JDS</p>
+      <h1>Build your career<br><em>with our team.</em></h1>
+      <p class="hero-lead">Explore current opportunities with Jay Dynamic Solutions. Find an open role and contact our hiring team to take the next step.</p>
+      <div class="hero-actions"><a class="btn btn-acid" href="#career-opportunities">View openings <i class="bi bi-arrow-down"></i></a><a class="under-link" href="#career-enquiry">Enquire now <i class="bi bi-arrow-up-right"></i></a></div>
     </div>
     <div class="page-hero-mark reveal"><i class="bi bi-mortarboard"></i><span>JDS / CAREER PATHS</span></div>
-  </section>
-
-  <section id="career-internships" class="section dark-panel reveal">
-    <div class="section-top"><div><p class="kicker light"><span></span> LEARN THROUGH EXPERIENCE</p><h2>Internships.<br><em>Build as you learn.</em></h2></div><p>Work through practical projects with focused guidance and build experience in a field that interests you.</p></div>
-    <div class="program-grid">
-      <% internships.forEach((item, index) => { %>
-        <article class="program-card">
-          <div class="program-meta"><span>0<%= index + 1 %></span><i class="bi <%= item[1] %>"></i></div>
-          <h3><%= item[0] %></h3>
-          <p><%= item[2] %></p>
-          <div class="program-bottom"><span>INTERNSHIP</span><a href="#career-enquiry" data-domain="<%= item[0] %>" data-type="Internship">Enquire <i class="bi bi-arrow-up-right"></i></a></div>
-        </article>
-      <% }) %>
-    </div>
   </section>
 
   <section id="career-opportunities" class="section career-opportunities reveal">
     <div class="courses-section-heading">
       <div><p class="kicker"><span></span> CAREER OPENINGS</p><h2>Find your next<br><em>opportunity.</em></h2></div>
-      <p>Explore current roles with Jay Dynamic Solutions. Select an opening to contact the hiring team.</p>
+      <p>Explore current roles with Jay Dynamic Solutions and contact the hiring team about an opening.</p>
     </div>
     <% if (careerJobs.length) { %>
       <div class="career-job-grid">
@@ -52,19 +38,19 @@
     <div class="enquiry-copy">
       <p class="kicker light"><span></span> START A CONVERSATION</p>
       <h2>Tell us where<br>you want to <em>go.</em></h2>
-      <p>Choose a course or internship and our team will help you with the next steps.</p>
+      <p>Tell us which opening interests you and our hiring team will be in touch.</p>
       <div class="contact-chip"><i class="bi bi-chat-square-text"></i><span><b>Usually replies within a day</b><small>+91 83080 35049</small></span></div>
     </div>
     <form class="form-card" action="/enquiry" method="post" data-whatsapp-form>
-      <h3>Career program enquiry</h3>
+      <h3>Career enquiry</h3>
       <input type="hidden" name="returnTo" value="/career-acceleration">
-      <input type="hidden" name="source" value="Career Acceleration">
+      <input type="hidden" name="source" value="Career Enquiry">
       <label>Full name<input name="fullName" required placeholder="Your name"></label>
       <div class="form-row"><label>Email<input type="email" name="email" required placeholder="you@example.com"></label><label>Phone<input name="phone" required placeholder="+91 83080 35049"></label></div>
-      <label>Program type<select name="type" required><option value="">Choose a program type</option><option value="Course">Course</option><option value="Internship">Internship</option></select></label>
-      <label>Course or internship<select name="domain" required><option value="">Choose a program</option><optgroup label="Courses"><% courseNames.forEach(course => { %><option value="<%= course %>"><%= course %></option><% }) %></optgroup><optgroup label="Internships"><% internshipNames.forEach(internship => { %><option value="<%= internship %>"><%= internship %></option><% }) %></optgroup></select></label>
-      <label>What would you like to learn?<textarea name="message" rows="3" placeholder="Share your goals or questions"></textarea></label>
-      <div class="enquiry-actions"><button class="btn btn-acid" type="submit">Send enquiry <i class="bi bi-arrow-up-right"></i></button><button class="whatsapp-enquiry" type="button" data-whatsapp-enquiry><i class="bi bi-whatsapp"></i> Ask for more info</button></div>
+      <input type="hidden" name="type" value="Career enquiry">
+      <label>Role of interest<select name="domain" required><option value="">Choose an open role</option><% careerJobs.forEach(job => { %><option value="<%= job.title %>"><%= job.title %></option><% }) %><option value="General career enquiry">Other / general enquiry</option></select></label>
+      <label>Tell us about yourself<textarea name="message" rows="3" placeholder="Share your experience and questions"></textarea></label>
+      <div class="enquiry-actions"><button class="btn btn-acid" type="submit">Send career enquiry <i class="bi bi-arrow-up-right"></i></button><button class="whatsapp-enquiry" type="button" data-whatsapp-enquiry><i class="bi bi-whatsapp"></i> Ask for more info</button></div>
     </form>
   </section>
 
@@ -78,17 +64,17 @@
       <article class="career-step">
         <span class="career-step-number">01</span>
         <i class="bi bi-chat-square-text" aria-hidden="true"></i>
-        <div><h3>We review your enquiry</h3><p>We’ll look at the course or internship you’re interested in and what you’d like to learn.</p></div>
+        <div><h3>We review your enquiry</h3><p>Our hiring team will review the role you selected and the experience you shared.</p></div>
       </article>
       <article class="career-step">
         <span class="career-step-number">02</span>
         <i class="bi bi-telephone-outbound" aria-hidden="true"></i>
-        <div><h3>Our team gets in touch</h3><p>We’ll answer your questions and walk you through the program details.</p></div>
+        <div><h3>Our team gets in touch</h3><p>We’ll answer your questions and walk you through the role and hiring process.</p></div>
       </article>
       <article class="career-step">
         <span class="career-step-number">03</span>
         <i class="bi bi-signpost-split" aria-hidden="true"></i>
-        <div><h3>Choose how to begin</h3><p>Once you have the information you need, our team can help with the next steps.</p></div>
+        <div><h3>Discuss the next step</h3><p>We’ll follow up with details about the opportunity and hiring process.</p></div>
       </article>
     </div>
     <a class="career-next-call" href="tel:+918308035049"><i class="bi bi-telephone"></i><span><b>Prefer to talk?</b><small>Call +91 83080 35049</small></span><i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>

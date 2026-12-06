@@ -4,7 +4,7 @@ const Enquiry = require('../models/Enquiry');
 exports.contact = async (req, res, next) => {
   try {
     if (Contact.db.readyState !== 1) {
-      return res.status(503).render('error', { message: 'We can’t receive your message right now because the database is unavailable. Please try again shortly.', noindex: true });
+      return res.status(503).render('error', { message: 'We couldn’t receive your message right now. Please try again shortly or contact us directly.', noindex: true });
     }
     const contact = {
       name: typeof req.body.name === 'string' ? req.body.name.trim().slice(0, 120) : '',
@@ -22,7 +22,7 @@ exports.contact = async (req, res, next) => {
 exports.enquiry = async (req, res, next) => {
   try {
     if (Enquiry.db.readyState !== 1) {
-      return res.status(503).render('error', { message: 'We can’t receive your enquiry right now because the database is unavailable. Please try again shortly.', noindex: true });
+      return res.status(503).render('error', { message: 'We couldn’t receive your enquiry right now. Please try again shortly or contact us directly.', noindex: true });
     }
     const text = (key, maxLength) => typeof req.body[key] === 'string' ? req.body[key].trim().slice(0, maxLength) : '';
     const email = text('email', 254).toLowerCase();

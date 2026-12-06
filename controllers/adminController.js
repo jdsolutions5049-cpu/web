@@ -1,9 +1,11 @@
 const Contact = require('../models/Contact');
 const Enquiry = require('../models/Enquiry');
 const SiteSetting = require('../models/SiteSetting');
+const pageController = require('./pageController');
 const mongoose = require('mongoose');
 const crypto = require('crypto');
 const { sameToken } = require('../middleware/security');
+const blogStore = require('./blogStore');
 
 exports.requireLogin = (req, res, next) => {
   if (!req.session.admin) return res.render('admin-login', { title: 'Admin Login', error: null });
@@ -35,9 +37,8 @@ exports.data = async (req, res, next) => {
   const fallbackSettings = { satEnabled: true, satCountdownEnabled: false, satCountdownAt: null, collegeTrainingEnabled: true, coursesEnabled: true, careerJobs: [] };
   if (SiteSetting.db.readyState !== 1) {
     req.adminData = { enquiries: [], contacts: [] };
-    req.siteSettings = fallbackSettings;
+    req.siteSettings = { ...fallbackSettings, blogPosts: await blogStore.read() };
     req.adminDatabaseAvailable = false;
-    req.adminDatabaseNotice = 'The database is currently unavailable. Enquiries and saved settings cannot be loaded until the connection is restored.';
     return next();
   }
   try {
@@ -47,15 +48,14 @@ exports.data = async (req, res, next) => {
       SiteSetting.findOne({ key: 'main' }).lean(),
     ]);
     req.adminData = { enquiries, contacts };
-    req.siteSettings = siteSettings || fallbackSettings;
+    req.siteSettings = { ...(siteSettings || fallbackSettings), blogPosts: await blogStore.read() };
     req.adminDatabaseAvailable = true;
     next();
   } catch (error) {
     console.warn('Admin dashboard data could not be loaded:', error.message);
     req.adminData = { enquiries: [], contacts: [] };
-    req.siteSettings = fallbackSettings;
+    req.siteSettings = { ...fallbackSettings, blogPosts: await blogStore.read() };
     req.adminDatabaseAvailable = false;
-    req.adminDatabaseNotice = 'The database could not be reached. Enquiries and saved settings are temporarily unavailable.';
     next();
   }
 };
@@ -157,6 +157,33 @@ exports.createCareerJob = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
+exports.createBlogPost = async (req, res, next) => {
+  try {
+    const title = String(req.body.title || '').trim();
+    const description = String(req.body.description || '').trim();
+    const body = String(req.body.body || '').trim();
+    const slug = title.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 120);
+    if (!title || !description || !body || !slug || title.length > 160 || description.length > 300 || body.length > 10000) {
+      return res.redirect('/admin?view=blog&error=Complete+the+required+blog+fields+within+the+length+limits.');
+    }
+    const posts = await blogStore.read();
+    if (posts.some(post => post.slug === slug)) {
+      return res.redirect('/admin?view=blog&error=A+blog+post+with+that+title+already+exists.');
+    }
+    posts.unshift({ id: crypto.randomUUID(), slug, title, description, body, isActive: true, createdAt: new Date().toISOString() });
+    await blogStore.write(posts);
+    res.redirect('/admin?view=blog&message=Blog+post+published.');
+  } catch (error) { next(error); }
+};
+
+exports.deleteBlogPost = async (req, res, next) => {
+  try {
+    const posts = await blogStore.read();
+    await blogStore.write(posts.filter(post => post.id !== req.params.postId && String(post._id || '') !== req.params.postId));
+    res.redirect('/admin?view=blog');
+  } catch (error) { next(error); }
+};
+
 exports.deleteCareerJob = async (req, res, next) => {
   try {
     if (SiteSetting.db.readyState !== 1) return res.redirect('/admin?view=recruitment&error=Database+unavailable.+The+career+opening+was+not+removed.');
@@ -179,5 +206,23 @@ exports.delete = async (req, res, next) => {
     const Model = req.params.collection === 'contacts' ? Contact : Enquiry;
     await Model.findByIdAndDelete(req.params.id);
     res.redirect('/admin');
+  } catch (error) { next(error); }
+};
+
+exports.updateSeoKeywords = async (req, res, next) => {
+  try {
+    const page = pageController.seoPageOptions.find(option => option.key === String(req.body.page || ''));
+    if (!page) return res.redirect('/admin?view=seo&error=Choose+a+valid+page.');
+    if (SiteSetting.db.readyState !== 1) {
+      return res.redirect(`/admin?view=seo&seoPage=${encodeURIComponent(page.key)}&error=SEO+keywords+could+not+be+saved+right+now.`);
+    }
+    const submitted = typeof req.body.keywords === 'string' ? req.body.keywords : '';
+    const keywords = [...new Set(submitted.split(/[\n,]/).map(value => value.trim().slice(0, 80)).filter(Boolean))].slice(0, 20);
+    await SiteSetting.findOneAndUpdate(
+      { key: 'main' },
+      { $setOnInsert: { key: 'main' }, $set: { [`seoKeywords.${page.key}`]: keywords } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+    res.redirect(`/admin?view=seo&seoPage=${encodeURIComponent(page.key)}&message=SEO+keywords+saved.`);
   } catch (error) { next(error); }
 };

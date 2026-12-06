@@ -5,7 +5,7 @@
     const siteName = 'Jay Dynamic Solutions';
     const rawTitle = typeof title !== 'undefined' && title ? title : siteName;
     const pageTitle = rawTitle.toLowerCase().includes(siteName.toLowerCase()) ? rawTitle : `${rawTitle} | ${siteName}`;
-    const pageDescription = typeof description !== 'undefined' && description ? description : 'Technology services, IT training, and internship programs in Wagholi, Pune.';
+    const pageDescription = typeof description !== 'undefined' && description ? description : 'Technology and software services in Wagholi, Pune.';
     const shouldNoIndex = (typeof noindex !== 'undefined' && noindex) || (typeof adminArea !== 'undefined' && adminArea);
     const schemaGraph = [
       {
@@ -13,7 +13,7 @@
         '@type': 'Organization',
         '@id': 'https://www.jdsolutionss.com/#organization',
         name: 'Jay Dynamic Solutions',
-        legalName: 'Jay Dynamic Solutions Pvt.Ltd.',
+        legalName: 'Jay Dynamic Solutions Pvt. Ltd.',
         url: 'https://www.jdsolutionss.com/',
         logo: 'https://www.jdsolutionss.com/logo.jpeg',
         telephone: '+918308035049',
@@ -50,12 +50,24 @@
         publisher: { '@id': 'https://www.jdsolutionss.com/#organization' }
       });
     }
+    if (typeof faqItems !== 'undefined' && Array.isArray(faqItems) && faqItems.length) {
+      schemaGraph.push({
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: faqItems.map(item => ({
+          '@type': 'Question',
+          name: item.question,
+          acceptedAnswer: { '@type': 'Answer', text: item.answer }
+        }))
+      });
+    }
     const schemaJson = JSON.stringify(schemaGraph).replace(/</g, '\\u003c');
   %>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= pageTitle %></title>
   <meta name="description" content="<%= pageDescription %>">
+  <% if (typeof seoKeywords !== 'undefined' && Array.isArray(seoKeywords) && seoKeywords.length) { %><meta name="keywords" content="<%= seoKeywords.join(', ') %>"><% } %>
   <meta name="robots" content="<%= shouldNoIndex ? (typeof adminArea !== 'undefined' && adminArea ? 'noindex, nofollow' : 'noindex, follow') : 'index, follow' %>">
   <% if (typeof canonical !== 'undefined') { %><link rel="canonical" href="<%= canonical %>"><% } %>
   <meta property="og:type" content="website">

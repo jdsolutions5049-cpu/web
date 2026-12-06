@@ -1,11 +1,11 @@
-<%- include('partials/header', { description }) %>
+<%- include('partials/header', { description, faqItems }) %>
 <%- include('partials/nav', { satEnabled }) %>
 <main class="inner-page internship-page">
   <section class="page-hero">
     <div class="page-hero-copy reveal">
       <p class="kicker light"><span></span> HANDS-ON INTERNSHIPS</p>
-      <h1>Learn by doing.<br><em>Grow with purpose.</em></h1>
-      <p class="hero-lead">Build practical technology skills through guided projects, real tools, and support from the Jay Dynamic Solutions team in Pune.</p>
+      <h1>Internships in Pune for<br><em>Engineering and IT Students</em></h1>
+      <p class="hero-lead">Explore IT internships in Pune for students and freshers in web development, app development, data science, AI, machine learning, and data analytics. Build practical skills through guided projects, hands-on training, and mentor support with our team in Wagholi.</p>
       <div class="hero-actions"><a class="btn btn-acid" href="#internship-tracks">Explore internships <i class="bi bi-arrow-down"></i></a><a class="under-link" href="#internship-enquiry">Apply now <i class="bi bi-arrow-up-right"></i></a></div>
     </div>
     <div class="page-hero-mark reveal"><i class="bi bi-laptop"></i><span>JDS / LEARN BY DOING</span></div>
@@ -17,12 +17,17 @@
       <% internships.forEach((item, index) => { %>
         <article class="program-card">
           <div class="program-meta"><span><%= String(index + 1).padStart(2, '0') %></span><i class="bi <%= item[1] %>"></i></div>
-          <h3><%= item[0] %></h3>
+          <h3><%= item[0] %> Internship</h3>
           <p><%= item[2] %></p>
           <div class="program-bottom"><span>INTERNSHIP</span><a href="#internship-enquiry" data-domain="<%= item[0] %>" data-type="Internship">Explore this path <i class="bi bi-arrow-up-right"></i></a></div>
         </article>
       <% }) %>
     </div>
+  </section>
+
+  <section class="section internship-overview reveal" aria-labelledby="internship-overview-title">
+    <div><p class="kicker"><span></span> HANDS-ON INTERNSHIPS IN PUNE</p><h2 id="internship-overview-title">Move from learning<br>to <em>doing.</em></h2><p>Gain practical IT experience through internship projects in web development, app development, data science, AI, machine learning, or data analytics. Choose a track, share your education and goals, and ask our Wagholi team about current internship schedules and next steps.</p></div>
+    <div class="internship-benefits"><h3>What to expect</h3><ul><li>Guided work on projects related to your chosen track</li><li>Mentor feedback as you work through practical tasks</li><li>Experience with tools relevant to the track</li></ul><p><b>Who can enquire?</b><br>Students, graduates, and learners exploring a career change can contact us. Eligibility and prerequisites are confirmed for each track.</p></div>
   </section>
 
   <section class="section career-next-steps reveal" aria-labelledby="internship-steps-title">
@@ -53,10 +58,11 @@
       <label>Full name<input name="fullName" required minlength="2" autocomplete="name" placeholder="Your name"></label>
       <div class="form-row"><label>Email<input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></label><label>Phone<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="Your phone number"></label></div>
       <label>Internship track<select name="domain" required><option value="">Choose an internship</option><% internshipNames.forEach(internship => { %><option value="<%= internship %>"><%= internship %></option><% }) %></select></label>
-      <div class="form-row"><label>College / institute<input name="college" autocomplete="organization" placeholder="Your college"></label><label>Course or degree<input name="course" placeholder="e.g. BCA, BE, B.Sc."></label></div>
+      <label>College / institute<input name="college" autocomplete="organization" placeholder="Your college"></label>
       <label>What would you like to learn?<textarea name="message" rows="3" placeholder="Tell us about your interests or goals"></textarea></label>
       <div class="enquiry-actions"><button class="btn btn-acid" type="submit">Send internship enquiry <i class="bi bi-arrow-up-right"></i></button><button class="whatsapp-enquiry" type="button" data-whatsapp-enquiry><i class="bi bi-whatsapp"></i> Ask for more info</button></div>
     </form>
   </section>
+  <section class="section internship-faq reveal" aria-labelledby="internship-faq-title"><div class="section-intro"><p class="kicker"><span></span> FAQ</p><h2 id="internship-faq-title">Questions,<br><em>answered.</em></h2></div><div class="home-faq-list"><% faqItems.forEach(item => { %><details><summary><%= item.question %></summary><p><%= item.answer %></p></details><% }) %></div></section>
 </main>
 <%- include('partials/footer') %>

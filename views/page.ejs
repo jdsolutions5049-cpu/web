@@ -1,32 +1,71 @@
-<%- include('partials/header', { description }) %>
+<%- include('partials/header', { description, faqItems }) %>
 <%- include('partials/nav') %>
+<% const servicePhotos = ['/Photo%20(3).jpeg', '/Photo%20(4).jpeg', '/Photo%20(5).jpeg', '/Photo%20(6).jpeg', '/Photo%20(7).jpeg', '/Photo%20(8).jpeg', '/Photo%20(9).jpeg', '/Photo10%20(1).jpeg', '/Photo10%20(2).jpeg', '/Photo10%20(3).jpeg']; const serviceImages = { 'Website Design & Development': { src: '/Website.jpg', alt: 'Website development and web design' }, 'Web Applications': { src: '/Webapp.jpg', alt: 'Web application development' }, 'Mobile App Development': { src: '/Appdev.jpg', alt: 'Mobile app development' }, 'CRM Software': { src: '/Crm%20Software.jpg', alt: 'CRM software dashboard' }, 'Billing Software': { src: '/billing%20Software.jpg', alt: 'Billing and invoicing software' }, 'HRMS Software': { src: '/HRMS.jpg', alt: 'HRMS software interface' }, 'Custom Business Software': { src: '/Customer.jpg', alt: 'Custom software and customer experience design' }, 'UI/UX Design': { src: '/UI%20UX.jpg', alt: 'UI and UX design workspace' }, 'E-commerce Solutions': { src: '/E-Commerce.jpg', alt: 'E-commerce website development' }, 'Maintenance & Support': { src: '/Support.jpg', alt: 'Website and software support' } }; %>
 <main class="inner-page">
   <section class="page-hero">
     <div class="page-hero-copy reveal">
       <p class="kicker light"><span></span> <%= eyebrow %></p>
       <h1><%= heading %></h1>
       <p class="hero-lead"><%= intro %></p>
-      <a class="btn btn-acid" href="#page-enquiry">Discuss your requirement <i class="bi bi-arrow-up-right"></i></a>
+      <% if (slug === 'contact') { %><div class="hero-actions"><a class="btn btn-acid" href="#page-enquiry">Send an enquiry <i class="bi bi-arrow-down"></i></a><a class="under-link" href="tel:+918308035049">Call us <i class="bi bi-telephone"></i></a><a class="under-link" href="https://wa.me/918308035049" target="_blank" rel="noopener noreferrer">WhatsApp <i class="bi bi-whatsapp"></i></a></div><% } else { %><a class="btn btn-acid" href="#page-enquiry">Discuss your requirement <i class="bi bi-arrow-up-right"></i></a><% } %>
     </div>
     <div class="page-hero-mark reveal"><i class="bi <%= icon %>"></i><span>JDS / <%= slug.replace('-', ' ').toUpperCase() %></span></div>
   </section>
 
+  <% if (slug === 'services' && featuredProjects?.length) { %>
+    <section class="section projects-section reveal">
+      <div class="projects-header">
+        <div class="projects-title"><p class="kicker"><span></span> SELECTED WORK</p><h2>Our <em>Projects.</em></h2></div>
+        <p>A selection of digital products we have designed and built.</p>
+      </div>
+      <div class="project-showcase-list">
+        <% featuredProjects.forEach((project, index) => { %>
+          <article class="project-showcase <%= index % 2 ? 'is-reversed' : '' %>">
+            <div class="project-media">
+              <div class="project-slider" data-slider aria-label="<%= project.name %> image gallery">
+                <div class="slider-track"><% project.images.forEach((image, imageIndex) => { %><figure class="slide <%= imageIndex === 0 ? 'is-active' : '' %>"><img src="<%= image %>" alt="<%= project.name %>, image <%= imageIndex + 1 %>" loading="lazy"></figure><% }) %></div>
+                <div class="project-image-tag"><i class="bi <%= project.icon %>"></i><%= project.category %></div>
+                <div class="slider-controls"><button type="button" data-slide="prev" aria-label="Previous <%= project.name %> image"><i class="bi bi-arrow-left"></i></button><span><b data-slide-count>01</b><small> / <%= String(project.images.length).padStart(2, '0') %></small></span><button type="button" data-slide="next" aria-label="Next <%= project.name %> image"><i class="bi bi-arrow-right"></i></button></div>
+                <div class="slider-dots" role="tablist" aria-label="Choose a <%= project.name %> image"><% project.images.forEach((image, imageIndex) => { %><button type="button" role="tab" aria-label="Show image <%= imageIndex + 1 %>" aria-selected="<%= imageIndex === 0 ? 'true' : 'false' %>" class="<%= imageIndex === 0 ? 'is-active' : '' %>" data-slide-to="<%= imageIndex %>"></button><% }) %></div>
+              </div>
+            </div>
+            <div class="project-details">
+              <p class="project-index"><span>0<%= index + 1 %></span> SELECTED PROJECT</p>
+              <h3><%= project.name %></h3>
+              <p class="project-summary"><%= project.description %></p>
+              <ul class="project-feature-list"><% project.features.forEach(feature => { %><li><i class="bi bi-arrow-up-right"></i><span><%= feature %></span></li><% }) %></ul>
+            </div>
+          </article>
+        <% }) %>
+      </div>
+    </section>
+  <% } %>
+
   <section class="section page-content">
     <div class="section-intro">
-      <p class="kicker"><span></span> WHAT WE OFFER</p>
+      <p class="kicker"><span></span> MORE IT SERVICES</p>
       <h2>Designed for<br><em>real progress.</em></h2>
     </div>
     <div class="service-grid">
       <% items.forEach((item, index) => { %>
         <article class="service-card reveal">
+          <% if (slug === 'services') { const image = serviceImages[item[0]]; %><img class="service-card-image" src="<%= image ? image.src : servicePhotos[index] %>" alt="<%= image ? image.alt : item[0] + ' services by Jay Dynamic Solutions in Pune' %>" loading="lazy"><% } %>
           <div class="service-card-top"><span>0<%= index + 1 %></span><i class="bi <%= item[2] %>"></i></div>
           <h3><%= item[0] %></h3>
           <p><%= item[1] %></p>
-          <a href="#page-enquiry">Enquire now <i class="bi bi-arrow-up-right"></i></a>
+          <div class="service-card-actions">
+            <% if (slug === 'services') { %><a href="/services/<%= item[0].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') %>">Learn more <i class="bi bi-arrow-up-right"></i></a><a href="#page-enquiry">Discuss this service <i class="bi bi-chat-square-text"></i></a><% } else { %><a href="#page-enquiry">Enquire now <i class="bi bi-arrow-up-right"></i></a><% } %>
+          </div>
         </article>
       <% }) %>
     </div>
   </section>
+
+  <% if (slug === 'corporate-training') { %>
+    <section class="section corporate-training-details reveal"><div class="section-intro"><p class="kicker"><span></span> HOW TRAINING WORKS</p><h2>Practical learning<br><em>for your team.</em></h2></div><div class="service-process-steps"><% trainingSteps.forEach((step, index) => { %><article><b><%= String(index + 1).padStart(2, '0') %></b><h3><%= step[0] %></h3><p><%= step[1] %></p></article><% }) %></div></section>
+    <section class="section corporate-training-audience reveal"><div><p class="kicker"><span></span> WHO IT’S FOR</p><h2>Built around<br><em>your people.</em></h2><ul class="service-detail-list"><% trainingAudiences.forEach((audience, index) => { %><li><span><%= String(index + 1).padStart(2, '0') %></span><%= audience %></li><% }) %></ul></div><div class="corporate-format"><h3>Training formats</h3><ul><% trainingFormats.forEach(format => { %><li><i class="bi bi-check2"></i><%= format %></li><% }) %></ul><h3>Why teams work with us</h3><ul><% trainingReasons.forEach(reason => { %><li><i class="bi bi-check2"></i><%= reason %></li><% }) %></ul></div></section>
+    <section class="section internship-faq reveal"><div class="section-intro"><p class="kicker"><span></span> FAQ</p><h2>Questions,<br><em>answered.</em></h2></div><div class="home-faq-list"><% faqItems.forEach(item => { %><details><summary><%= item.question %></summary><p><%= item.answer %></p></details><% }) %></div></section>
+  <% } %>
 
   <section id="page-enquiry" class="section enquiry page-enquiry reveal">
     <div class="enquiry-copy">
@@ -43,7 +82,7 @@
       <input type="hidden" name="domain" value="<%= formType %>">
       <label>Full name<input name="fullName" required placeholder="Your name"></label>
       <div class="form-row"><label>Email<input type="email" name="email" required placeholder="you@example.com"></label><label>Phone<input name="phone" required placeholder="+91 83080 35049"></label></div>
-      <label>Organization / college<input name="organization" placeholder="Your organization or college"></label>
+      <label>Organization<input name="organization" placeholder="Your organization"></label>
       <label>Tell us about your requirement<textarea name="message" rows="4" required placeholder="How can we help?"></textarea></label>
       <div class="enquiry-actions"><button class="btn btn-acid" type="submit">Send enquiry <i class="bi bi-arrow-up-right"></i></button><button class="whatsapp-enquiry" type="button" data-whatsapp-enquiry><i class="bi bi-whatsapp"></i> Ask for more info</button></div>
     </form>

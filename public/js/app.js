@@ -119,10 +119,15 @@ if (typewriter && !reducedMotion) {
 }
 
 const revealSelector = [
-	'main:not(.dashboard) > section',
-	'main:not(.dashboard) > header',
+	'main > section',
+	'main > header',
 	'main.admin-login',
 	'main.error-page',
+	'.dashboard-header',
+	'.dashboard-main > section',
+	'.admin-feature-panel',
+	'.category-panel',
+	'.footer-grid > div',
 	'.service-grid > *',
 	'.courses-grid > *',
 	'.program-grid > *',
@@ -131,7 +136,8 @@ const revealSelector = [
 	'.career-step-list > article',
 	'.approach-steps > article',
 	'.numbers > div',
-	'.sat-grid > article'
+	'.sat-grid > article',
+	'.blog-card'
 ].join(',');
 
 if (!reducedMotion && 'IntersectionObserver' in window) {
@@ -145,13 +151,14 @@ if (!reducedMotion && 'IntersectionObserver' in window) {
 	}, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
 
 	document.querySelectorAll(revealSelector).forEach(target => {
-		if (target.classList.contains('reveal')) return;
-		const siblingIndex = [...target.parentElement.children].indexOf(target);
-		target.style.setProperty('--reveal-delay', `${Math.min(siblingIndex, 5) * 75}ms`);
-		if (target.matches('.capability-list > article')) target.dataset.revealDirection = 'right';
-		if (target.matches('.career-step-list > article')) target.dataset.revealDirection = 'right';
-		if (target.matches('.service-grid > *')) target.dataset.revealDirection = 'left';
-		target.classList.add('scroll-reveal');
+		if (!target.classList.contains('scroll-reveal')) {
+			const siblingIndex = [...target.parentElement.children].indexOf(target);
+			target.style.setProperty('--reveal-delay', `${Math.min(siblingIndex, 5) * 75}ms`);
+			if (target.matches('.capability-list > article')) target.dataset.revealDirection = 'right';
+			if (target.matches('.career-step-list > article')) target.dataset.revealDirection = 'right';
+			if (target.matches('.service-grid > *')) target.dataset.revealDirection = 'left';
+			target.classList.add('scroll-reveal');
+		}
 		revealObserver.observe(target);
 	});
 }

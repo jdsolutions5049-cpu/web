@@ -7,36 +7,16 @@
     </a>
     <nav>
       <a class="<%= view === 'dashboard' ? 'active' : '' %>" href="/admin">Dashboard</a>
-      <a class="<%= view === 'courses' ? 'active' : '' %>" href="/admin?view=courses">Courses</a>
-      <a class="<%= view === 'internships' ? 'active' : '' %>" href="/admin?view=internships">Internships</a>
-      <a class="<%= view === 'college' ? 'active' : '' %>" href="/admin?view=college">College Workshops</a>
+      <a class="<%= view === 'enquiries' ? 'active' : '' %>" href="/admin?view=enquiries">All enquiries</a>
       <a class="<%= view === 'recruitment' ? 'active' : '' %>" href="/admin?view=recruitment">Career recruitment</a>
-      <a class="<%= view === 'corporate' ? 'active' : '' %>" href="/admin?view=corporate">Corporate</a>
-      <a class="<%= view === 'sat' ? 'active' : '' %>" href="/admin?view=sat">JDS-SAT</a>
+      <a class="<%= view === 'blog' ? 'active' : '' %>" href="/admin?view=blog">Blog posts</a>
       <a class="<%= view === 'contacts' ? 'active' : '' %>" href="/admin?view=contacts">Contact leads</a>
+      <a class="<%= view === 'seo' ? 'active' : '' %>" href="/admin?view=seo">SEO keywords</a>
       <a href="/">View website</a>
     </nav>
     <form action="/admin/logout" method="post">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <button type="submit"><i class="bi bi-box-arrow-left"></i> Sign out</button>
-    </form>
-    <form class="sat-switch" action="/admin/settings/sat" method="post">
-      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <input type="hidden" name="returnView" value="<%= view %>">
-      <div><span>JDS-SAT page</span><small><%= satEnabled ? 'Visible on website' : 'Currently hidden' %></small></div>
-      <label class="switch"><input type="checkbox" name="satEnabled" <%= satEnabled ? 'checked' : '' %> data-auto-submit><span></span></label>
-    </form>
-    <form class="sat-switch" action="/admin/settings/courses" method="post">
-      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <input type="hidden" name="returnView" value="<%= view %>">
-      <div><span>Courses page</span><small><%= coursesEnabled ? 'Visible on website' : 'Currently hidden' %></small></div>
-      <label class="switch"><input type="checkbox" name="coursesEnabled" <%= coursesEnabled ? 'checked' : '' %> data-auto-submit><span></span></label>
-    </form>
-    <form class="sat-switch" action="/admin/settings/college-training" method="post">
-      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <input type="hidden" name="returnView" value="<%= view %>">
-      <div><span>College Workshops</span><small><%= collegeTrainingEnabled ? 'Visible on website' : 'Currently hidden' %></small></div>
-      <label class="switch"><input type="checkbox" name="collegeTrainingEnabled" <%= collegeTrainingEnabled ? 'checked' : '' %> data-auto-submit><span></span></label>
     </form>
   </aside>
 
@@ -51,44 +31,22 @@
       </form>
     </div>
 
-    <% if (!databaseAvailable && databaseNotice) { %><div class="admin-notice admin-notice-error"><i class="bi bi-database-exclamation"></i><%= databaseNotice %></div><% } %>
     <% if (errorMessage) { %><div class="admin-notice admin-notice-error"><i class="bi bi-exclamation-circle"></i><%= errorMessage %></div><% } %>
+    <% if (message) { %><div class="admin-notice"><i class="bi bi-check-circle"></i><%= message %></div><% } %>
 
     <%
       const enquiries = data?.enquiries || [];
       const contacts = data?.contacts || [];
-      const courses = enquiries.filter(item => item.type === 'Course');
-      const internships = enquiries.filter(item => item.type === 'Internship');
-      const college = enquiries.filter(item => item.type === 'College Workshop' || item.source === 'College Workshop');
-      const corporate = enquiries.filter(item => item.type === 'Corporate Training');
-      const normalizeTag = value => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-      const sat = enquiries.filter(item => {
-        const sourceTag = normalizeTag(item.source);
-        const domainTag = normalizeTag(item.domain);
-        const typeTag = normalizeTag(item.type);
-        return sourceTag.includes('jdssat') || domainTag === 'jdssat' || typeTag.includes('scholarshipregistration');
-      });
       const selectedView = view || 'dashboard';
-      const categoryGroups = [
-        { key: 'courses', title: 'Courses', items: courses },
-        { key: 'internships', title: 'Internships', items: internships },
-        { key: 'college', title: 'College Workshops', items: college },
-        { key: 'corporate', title: 'Corporate training', items: corporate },
-        { key: 'sat', title: 'JDS-SAT', items: sat }
-      ];
-      const visibleGroups = selectedView === 'dashboard' ? categoryGroups : categoryGroups.filter(group => group.key === selectedView);
+      const enquiryGroup = { key: 'enquiries', title: 'All enquiries', items: enquiries };
       const contactGroup = { key: 'contacts', title: 'Contact leads', items: contacts };
-      const visiblePanels = selectedView === 'contacts' ? [contactGroup] : (selectedView === 'dashboard' ? [...visibleGroups, contactGroup] : visibleGroups);
+      const visiblePanels = selectedView === 'enquiries' ? [enquiryGroup] : selectedView === 'contacts' ? [contactGroup] : selectedView === 'dashboard' ? [enquiryGroup, contactGroup] : [];
     %>
 
     <div class="stat-grid">
       <div><b><%= enquiries.length %></b><span>Total enquiries</span></div>
-      <div><b><%= courses.length %></b><span>Courses</span></div>
-      <div><b><%= internships.length %></b><span>Internships</span></div>
-      <div><b><%= college.length %></b><span>College Workshops</span></div>
-      <div><b><%= corporate.length %></b><span>Corporate</span></div>
-      <div><b><%= sat.length %></b><span>JDS-SAT</span></div>
       <div><b><%= contacts.length %></b><span>Contact leads</span></div>
+      <div><b><%= careerJobs.length %></b><span>Career openings</span></div>
     </div>
 
     <div class="category-grid">
@@ -127,44 +85,6 @@
                     <% }); %>
                   <% } %>
                 </tbody>
-              <% } else if (panel.key === 'sat') { %>
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Contact</th>
-                    <th>Education details</th>
-                    <th>Resume</th>
-                    <th>Submitted</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <% if (!panel.items.length) { %>
-                    <tr><td colspan="6" class="empty-state">No JDS-SAT registrations yet.</td></tr>
-                  <% } else { %>
-                    <% panel.items.forEach(item => { %>
-                      <tr>
-                        <td><strong><%= item.fullName || '-' %></strong></td>
-                        <td><%= item.email || '-' %><small><%= item.phone || '' %></small></td>
-                        <td>
-                          <small>College: <%= item.college || '-' %></small>
-                          <small>Course: <%= item.course || '-' %></small>
-                          <small>Branch: <%= item.branch || '-' %></small>
-                          <small>Year: <%= item.year || '-' %></small>
-                          <small>Location: <%= [item.city, item.state].filter(Boolean).join(', ') || '-' %></small>
-                        </td>
-                        <td><% if (item.resume && /^https?:\/\//i.test(item.resume)) { %><a href="<%= item.resume %>" target="_blank" rel="noopener noreferrer">Open resume</a><% } else { %>-<% } %></td>
-                        <td><%= item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '-' %></td>
-                        <td>
-                          <form action="/admin/delete/enquiries/<%= item._id %>" method="post" class="inline-delete">
-                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                            <button type="submit" aria-label="Delete registration"><i class="bi bi-trash3"></i></button>
-                          </form>
-                        </td>
-                      </tr>
-                    <% }); %>
-                  <% } %>
-                </tbody>
               <% } else { %>
                 <thead>
                   <tr>
@@ -183,15 +103,15 @@
                       <tr>
                         <td>
                           <strong><%= item.fullName || '-' %></strong>
-                          <small><%= item.college || item.course || '' %></small>
                         </td>
                         <td>
                           <%= item.email || '-' %>
                           <small><%= item.phone || '' %></small>
                         </td>
                         <td>
-                          <span class="tag"><%= item.source === 'JDS-SAT' ? 'JDS-SAT' : (item.type || 'General') %></span>
+                          <span class="tag"><%= item.type || 'General' %></span>
                           <small><%= item.course || item.domain || 'General enquiry' %></small>
+                          <% if (item.resume && /^https?:\/\//i.test(item.resume)) { %><small><a href="<%= item.resume %>" target="_blank" rel="noopener noreferrer">Open attachment</a></small><% } %>
                         </td>
                         <td><%= item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '-' %></td>
                         <td>
@@ -235,18 +155,43 @@
       </section>
     <% } %>
 
-    <% if (selectedView === 'sat') { %>
-      <section class="admin-feature-panel sat-timer-editor">
-        <div class="admin-feature-heading"><span class="admin-feature-icon"><i class="bi bi-stopwatch"></i></span><div><span class="eyebrow">JDS-SAT HERO</span><h2>Countdown timer</h2><p>Set the date and time applicants should count down to. Time is entered in India Standard Time.</p></div></div>
-        <form action="/admin/settings/sat-timer" method="post" class="admin-editor-form">
+    <% if (selectedView === 'seo') { %>
+      <section class="admin-feature-panel">
+        <div class="admin-feature-heading"><span class="admin-feature-icon"><i class="bi bi-search"></i></span><div><span class="eyebrow">SEARCH SETTINGS</span><h2>Page SEO keywords</h2><p>Choose a page, add relevant phrases, and save them to its page metadata.</p></div></div>
+        <form action="/admin" method="get" class="admin-editor-form" style="margin-bottom:20px">
+          <input type="hidden" name="view" value="seo">
+          <label>Choose page<select name="seoPage" data-auto-submit><% seoPageOptions.forEach(option => { %><option value="<%= option.key %>" <%= seoPage.key === option.key ? 'selected' : '' %>><%= option.label %></option><% }); %></select></label>
+        </form>
+        <form action="/admin/seo-keywords" method="post" class="admin-editor-form">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <label class="admin-check"><input type="checkbox" name="satCountdownEnabled" <%= satCountdownEnabled ? 'checked' : '' %> data-countdown-toggle><span>Show countdown on the JDS-SAT page</span></label>
-          <label>Test date and time (IST)<input type="datetime-local" name="satCountdownAt" value="<%= satCountdownLocal ? `${satCountdownLocal.year}-${satCountdownLocal.month}-${satCountdownLocal.day}T${satCountdownLocal.hour}:${satCountdownLocal.minute}` : '' %>" data-countdown-date <%= satCountdownEnabled ? 'required' : '' %>></label>
-          <button class="btn btn-acid" type="submit"><i class="bi bi-check2"></i> Save countdown settings</button>
-          <small class="admin-help"><%= satCountdownEnabled ? 'Countdown is enabled on the public SAT hero.' : 'Countdown is currently hidden from the public SAT page.' %></small>
+          <input type="hidden" name="page" value="<%= seoPage.key %>">
+          <label>Keywords for <%= seoPage.label %><small>Enter up to 20 phrases, one per line or separated by commas.</small><textarea name="keywords" rows="7" maxlength="1800" placeholder="IT services in Pune&#10;Website development Pune&#10;Custom software development Pune"><%= seoKeywords.join('\n') %></textarea></label>
+          <button class="btn btn-acid" type="submit"><i class="bi bi-check2"></i> Save page keywords</button>
+          <small class="admin-help">These keywords are added to the selected page’s HTML metadata.</small>
         </form>
       </section>
     <% } %>
+
+    <% if (selectedView === 'blog') { %>
+      <section class="admin-feature-panel">
+        <div class="admin-feature-heading"><span class="admin-feature-icon"><i class="bi bi-journal-richtext"></i></span><div><span class="eyebrow">WEBSITE BLOG</span><h2>Publish a blog post</h2><p>Published posts appear on <a href="/blog" target="_blank" rel="noopener noreferrer">/blog</a> and have their own article page.</p></div></div>
+        <form action="/admin/blog/posts" method="post" class="admin-editor-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <label>Post title<input name="title" maxlength="160" required placeholder="e.g. A practical guide to modern web development"></label>
+          <label>Short description<input name="description" maxlength="300" required placeholder="A short summary shown on the blog listing"></label>
+          <label>Article content<textarea name="body" rows="10" maxlength="10000" required placeholder="Write the article content"></textarea></label>
+          <button class="btn btn-acid" type="submit"><i class="bi bi-plus-lg"></i> Publish post</button>
+        </form>
+      </section>
+
+      <section class="admin-feature-panel">
+        <div class="panel-header"><div><h2>Published posts</h2><p><%= blogPosts.length %> post<%= blogPosts.length === 1 ? '' : 's' %> managed here</p></div><span class="count"><%= blogPosts.length %></span></div>
+        <% if (blogPosts.length) { %><div class="admin-job-list"><% blogPosts.forEach(post => { %>
+          <article class="admin-job-row"><span class="admin-job-status is-active">Live</span><div><h3><%= post.title %></h3><p><%= post.description %></p><small><a href="/blog/<%= post.slug %>" target="_blank" rel="noopener noreferrer">View article</a></small></div><form action="/admin/blog/posts/<%= post.id || post._id %>/delete" method="post" data-confirm="Remove this blog post?"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="admin-delete-button" type="submit" aria-label="Delete <%= post.title %>"><i class="bi bi-trash3"></i></button></form></article>
+        <% }) %></div><% } else { %><p class="admin-empty-note">No admin posts yet. Use the form above to publish the first post.</p><% } %>
+      </section>
+    <% } %>
+
   </section>
 </main>
 <script src="/js/app.js"></script>
