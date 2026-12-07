@@ -3,6 +3,7 @@ const authController = require('../controllers/authController');
 const dashboardController = require('../controllers/dashboardController');
 const profileController = require('../controllers/profileController');
 const hrController = require('../controllers/hrController');
+const orgController = require('../controllers/orgController');
 const { workspaceNoStore } = require('../middleware/security');
 const {
   workspaceLoginRateLimiter,
@@ -49,6 +50,14 @@ router.post('/hr/interns/:id/convert-employee', requireWorkspaceAuth, requireRol
 
 router.get('/hr/employees', requireWorkspaceAuth, requireRoles('super_admin', 'hr'), hrController.listEmployees);
 router.post('/hr/employees', requireWorkspaceAuth, requireRoles('super_admin', 'hr'), hrController.createEmployee);
+
+// Organization & Department Routes
+router.get('/org/departments', requireWorkspaceAuth, requireRoles('super_admin', 'hr', 'project_manager', 'team_lead', 'mentor'), orgController.listDepartments);
+router.post('/org/departments', requireWorkspaceAuth, requireRoles('super_admin', 'hr'), orgController.createDepartment);
+router.get('/org/departments/:id', requireWorkspaceAuth, requireRoles('super_admin', 'hr', 'project_manager', 'team_lead', 'mentor'), orgController.departmentDetail);
+router.post('/org/departments/:id', requireWorkspaceAuth, requireRoles('super_admin', 'hr'), orgController.updateDepartment);
+router.post('/org/departments/:id/assign-employee', requireWorkspaceAuth, requireRoles('super_admin', 'hr'), orgController.assignEmployee);
+router.post('/org/departments/:id/assign-intern', requireWorkspaceAuth, requireRoles('super_admin', 'hr'), orgController.assignIntern);
 
 // Admin & Governance Routes
 router.get('/admin/users', requireWorkspaceAuth, requireRoles('super_admin', 'hr'), dashboardController.listUsers);

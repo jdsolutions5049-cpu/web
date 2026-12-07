@@ -8,6 +8,7 @@ const Intern = sequelize.define('Intern', {
   candidateId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true, field: 'candidate_id' },
   batchId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true, field: 'batch_id' },
   domainId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true, field: 'domain_id' },
+  departmentId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true, field: 'department_id' },
   mentorUserId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true, field: 'mentor_user_id' },
   phone: { type: DataTypes.STRING(32), allowNull: false },
   college: { type: DataTypes.STRING(160), allowNull: true },

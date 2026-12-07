@@ -3,8 +3,9 @@ const { DataTypes } = require('sequelize');
 const { sequelize } = require('../config/database');
 const migration001 = require('./001_phase2a_auth_rbac');
 const migration002 = require('./002_phase2b_intern_employee_onboarding');
+const migration003 = require('./003_phase3_organization_departments');
 
-const migrations = [migration001, migration002];
+const migrations = [migration001, migration002, migration003];
 
 const ensureMigrationsTable = async (queryInterface) => {
   const tables = await queryInterface.showAllTables();

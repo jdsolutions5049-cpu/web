@@ -7,6 +7,7 @@ const Employee = sequelize.define('Employee', {
   employeeCode: { type: DataTypes.STRING(32), allowNull: false, unique: true, field: 'employee_code' },
   candidateId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true, field: 'candidate_id' },
   convertedFromInternId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true, field: 'converted_from_intern_id' },
+  departmentId: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true, field: 'department_id' },
   departmentName: { type: DataTypes.STRING(100), allowNull: true, field: 'department_name' },
   designation: { type: DataTypes.STRING(100), allowNull: false },
   reportingManagerId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true, field: 'reporting_manager_id' },

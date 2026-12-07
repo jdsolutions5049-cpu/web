@@ -46,13 +46,19 @@ const buildRoleNavigation = (roleSlugs) => {
   ];
 
   if (has('super_admin', 'hr')) {
+    items.push({ label: 'Departments', path: '/org/departments', icon: 'bi-diagram-3-fill' });
     items.push({ label: 'Candidates', path: '/hr/candidates', icon: 'bi-person-lines-fill' });
     items.push({ label: 'Batches & Domains', path: '/hr/batches', icon: 'bi-collection' });
     items.push({ label: 'Interns', path: '/hr/interns', icon: 'bi-mortarboard-fill' });
     items.push({ label: 'Employees', path: '/hr/employees', icon: 'bi-person-badge-fill' });
     items.push({ label: 'People & Roles', path: '/admin/users', icon: 'bi-people-fill' });
-  } else if (has('mentor')) {
-    items.push({ label: 'Assigned Interns', path: '/hr/interns', icon: 'bi-mortarboard-fill' });
+  } else {
+    if (has('project_manager', 'team_lead', 'mentor')) {
+      items.push({ label: 'Departments', path: '/org/departments', icon: 'bi-diagram-3-fill' });
+    }
+    if (has('mentor')) {
+      items.push({ label: 'Assigned Interns', path: '/hr/interns', icon: 'bi-mortarboard-fill' });
+    }
   }
 
   items.push({ label: 'My Profile', path: '/profile', icon: 'bi-person-circle' });

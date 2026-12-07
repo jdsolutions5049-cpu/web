@@ -1,0 +1,118 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Department Report • <%= department.code %></span>
+        <h1><%= department.name %></h1>
+      </div>
+      <a href="<%= wsBasePath %>/org/departments" class="ws-btn ws-btn-secondary">All Departments</a>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-stat-grid">
+        <article class="ws-stat-card"><span>Department Head</span><strong><%= department.head ? department.head.fullName : 'Unassigned' %></strong></article>
+        <article class="ws-stat-card"><span>Assigned Employees</span><strong><%= department.employees.length %></strong></article>
+        <article class="ws-stat-card"><span>Assigned Interns</span><strong><%= department.interns.length %></strong></article>
+      </section>
+
+      <% if (canManage) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Edit Department</h2></div>
+          <form method="post" action="<%= wsBasePath %>/org/departments/<%= department.id %>" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field"><span>Name *</span><input type="text" name="name" required value="<%= department.name %>"></label>
+            <label class="ws-field">
+              <span>Department Head</span>
+              <select name="headUserId">
+                <option value="">Unassigned</option>
+                <% staffUsers.forEach((u) => { %><option value="<%= u.id %>" <%= department.headUserId === u.id ? 'selected' : '' %>><%= u.fullName %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Parent Department</span>
+              <select name="parentDepartmentId">
+                <option value="">Top-Level Department</option>
+                <% allDepartments.forEach((d) => { %><option value="<%= d.id %>" <%= department.parentDepartmentId === d.id ? 'selected' : '' %>><%= d.name %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field"><span>Description</span><input type="text" name="description" value="<%= department.description || '' %>"></label>
+            <label class="ws-field" style="display:flex;align-items:center;gap:8px;">
+              <input type="checkbox" name="isActive" <%= department.isActive ? 'checked' : '' %> style="width:auto;">
+              <span>Active Department</span>
+            </label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Save Changes</button></div>
+          </form>
+        </section>
+
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Assign Members</h2></div>
+          <div class="ws-form-grid">
+            <form method="post" action="<%= wsBasePath %>/org/departments/<%= department.id %>/assign-employee" class="ws-inline-form">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <select name="employeeId" required>
+                <option value="">Select employee...</option>
+                <% allEmployees.forEach((e) => { %><option value="<%= e.id %>"><%= e.employeeCode %> — <%= e.user ? e.user.fullName : '' %></option><% }) %>
+              </select>
+              <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Assign Employee</button>
+            </form>
+            <form method="post" action="<%= wsBasePath %>/org/departments/<%= department.id %>/assign-intern" class="ws-inline-form">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <select name="internId" required>
+                <option value="">Select intern...</option>
+                <% allInterns.forEach((i) => { %><option value="<%= i.id %>"><%= i.internCode %> — <%= i.user ? i.user.fullName : '' %></option><% }) %>
+              </select>
+              <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Assign Intern</button>
+            </form>
+          </div>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Employees in <%= department.name %></h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Employee ID</th><th>Name</th><th>Designation</th><th>Status</th></tr></thead>
+            <tbody>
+              <% if (!department.employees.length) { %><tr><td colspan="4" class="ws-empty">No employees assigned.</td></tr><% } %>
+              <% department.employees.forEach((e) => { %>
+                <tr>
+                  <td><code><%= e.employeeCode %></code></td>
+                  <td><%= e.user ? e.user.fullName : '—' %></td>
+                  <td><%= e.designation %></td>
+                  <td><span class="ws-badge is-success"><%= e.employmentStatus %></span></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Interns in <%= department.name %></h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Intern ID</th><th>Name</th><th>Mode</th><th>Status</th></tr></thead>
+            <tbody>
+              <% if (!department.interns.length) { %><tr><td colspan="4" class="ws-empty">No interns assigned.</td></tr><% } %>
+              <% department.interns.forEach((i) => { %>
+                <tr>
+                  <td><code><%= i.internCode %></code></td>
+                  <td><%= i.user ? i.user.fullName : '—' %></td>
+                  <td><%= i.mode %></td>
+                  <td><span class="ws-badge is-info"><%= i.completionStatus %></span></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

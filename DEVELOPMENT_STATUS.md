@@ -27,8 +27,12 @@
 - Reusable SMTP mail service (`workspace/services/mailService.js`) with delivery logging
 - User profile (`/profile`) and forced first-login password change (`/profile/change-password`)
 
+### Phase 3 — Organization & Department Management
+- Versioned migration `003_phase3_organization_departments` (`departments` table seeded with 5 initial departments, plus `department_id` on `employees` and `interns`)
+- Flexible parent/sub-department hierarchy, department head assignment, and active/inactive status
+- Department detail & report view (`/org/departments/:id`) with employee/intern assignment and audit logging
+
 ## Pending Phases
-- **Phase 3**: Organization & Department Management
 - **Phase 4**: Project, Client & Team Management
 - **Phase 5**: Kanban Task Management & Sprints
 - **Phase 6**: Attendance, Leave & Daily Stand-up Reports

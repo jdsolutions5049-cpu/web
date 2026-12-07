@@ -1,0 +1,90 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Organization</span>
+        <h1>Departments &amp; Hierarchy</h1>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% if (canManage) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head">
+            <h2>Create Department</h2>
+            <p>Define organizational units, reporting hierarchy, and department heads.</p>
+          </div>
+          <form method="post" action="<%= wsBasePath %>/org/departments" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field"><span>Code *</span><input type="text" name="code" required maxlength="24" placeholder="e.g. QA"></label>
+            <label class="ws-field"><span>Department Name *</span><input type="text" name="name" required maxlength="120" placeholder="e.g. Quality Assurance"></label>
+            <label class="ws-field">
+              <span>Department Head</span>
+              <select name="headUserId">
+                <option value="">Unassigned</option>
+                <% staffUsers.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Parent Department</span>
+              <select name="parentDepartmentId">
+                <option value="">Top-Level Department</option>
+                <% departments.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %> (<%= d.code %>)</option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field" style="grid-column: 1 / -1;">
+              <span>Description</span>
+              <input type="text" name="description" maxlength="255" placeholder="Scope and responsibilities">
+            </label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Create Department</button></div>
+          </form>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Department Directory &amp; Reports</h2>
+          <p>Click any department to view assigned employees, interns, sub-departments, and edit details.</p>
+        </div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Department</th>
+                <th>Parent</th>
+                <th>Department Head</th>
+                <th>Employees</th>
+                <th>Interns</th>
+                <th>Status</th>
+                <th>Report</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!departments.length) { %><tr><td colspan="8" class="ws-empty">No departments configured.</td></tr><% } %>
+              <% departments.forEach((d) => { %>
+                <tr>
+                  <td><code><%= d.code %></code></td>
+                  <td><strong><%= d.name %></strong><br><small><%= d.description || '—' %></small></td>
+                  <td><%= d.parentDepartment ? `${d.parentDepartment.name} (${d.parentDepartment.code})` : 'Top-Level' %></td>
+                  <td><%= d.head ? d.head.fullName : 'Unassigned' %></td>
+                  <td><strong><%= empCountMap.get(d.id) || 0 %></strong></td>
+                  <td><strong><%= internCountMap.get(d.id) || 0 %></strong></td>
+                  <td><span class="ws-badge <%= d.isActive ? 'is-success' : 'is-danger' %>"><%= d.isActive ? 'Active' : 'Inactive' %></span></td>
+                  <td><a href="<%= wsBasePath %>/org/departments/<%= d.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">Open</a></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>
