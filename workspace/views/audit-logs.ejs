@@ -1,0 +1,89 @@
+<%- include('partials/header') %>
+<div class="ws-layout">
+  <%- include('partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation">
+        <i class="bi bi-list"></i>
+      </button>
+      <div>
+        <span class="ws-eyebrow">Security</span>
+        <h1>Audit Logs &amp; Sign-In History</h1>
+      </div>
+    </header>
+    <div class="ws-content">
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div>
+            <h2>Audit Trail</h2>
+            <p>Super Admin only: recent security and governance actions.</p>
+          </div>
+        </div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Action</th>
+                <th>Actor</th>
+                <th>Target</th>
+                <th>IP</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!logs.length) { %>
+                <tr><td colspan="5" class="ws-empty">No audit events recorded yet.</td></tr>
+              <% } %>
+              <% logs.forEach((log) => { %>
+                <tr>
+                  <td><%= new Date(log.createdAt).toLocaleString() %></td>
+                  <td><code><%= log.action %></code></td>
+                  <td><%= log.actor ? `@${log.actor.username}` : 'System' %></td>
+                  <td><%= log.targetType ? `${log.targetType}:${log.targetId || ''}` : '—' %></td>
+                  <td><%= log.ipAddress || '—' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div>
+            <h2>Authentication Attempts</h2>
+            <p>Latest 50 sign-in attempts across all accounts.</p>
+          </div>
+        </div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Identifier</th>
+                <th>Outcome</th>
+                <th>Reason</th>
+                <th>IP</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!logins.length) { %>
+                <tr><td colspan="5" class="ws-empty">No login attempts recorded yet.</td></tr>
+              <% } %>
+              <% logins.forEach((entry) => { %>
+                <tr>
+                  <td><%= new Date(entry.createdAt).toLocaleString() %></td>
+                  <td><%= entry.identifier %></td>
+                  <td><span class="ws-badge <%= entry.success ? 'is-success' : 'is-danger' %>"><%= entry.success ? 'Success' : 'Failed' %></span></td>
+                  <td><%= entry.failureReason || '—' %></td>
+                  <td><%= entry.ipAddress || '—' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('partials/footer') %>

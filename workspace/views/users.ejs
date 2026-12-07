@@ -1,0 +1,50 @@
+<%- include('partials/header') %>
+<div class="ws-layout">
+  <%- include('partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation">
+        <i class="bi bi-list"></i>
+      </button>
+      <div>
+        <span class="ws-eyebrow">HR &amp; Admin</span>
+        <h1>People &amp; Roles</h1>
+      </div>
+    </header>
+    <div class="ws-content">
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div>
+            <h2>Workspace Directory</h2>
+            <p>Authorized roles: Super Admin &amp; HR.</p>
+          </div>
+        </div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Username</th>
+                <th>Email</th>
+                <th>Roles</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% users.forEach((u) => { %>
+                <tr>
+                  <td><strong><%= u.fullName %></strong></td>
+                  <td>@<%= u.username %></td>
+                  <td><%= u.email %></td>
+                  <td><%= u.roles.map((r) => r.name).join(', ') || '—' %></td>
+                  <td><span class="ws-badge is-<%= u.status === 'active' ? 'success' : (u.status === 'pending' ? 'warn' : 'danger') %>"><%= u.status %></span></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('partials/footer') %>

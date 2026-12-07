@@ -1,0 +1,116 @@
+<%- include('partials/header') %>
+<div class="ws-layout">
+  <%- include('partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation">
+        <i class="bi bi-list"></i>
+      </button>
+      <div>
+        <span class="ws-eyebrow">JD WorkSpace</span>
+        <h1>Welcome, <%= wsUser.fullName %></h1>
+      </div>
+      <div class="ws-topbar-meta">
+        <span class="ws-status-dot is-active"></span>
+        <span><%= wsUser.primaryRoleName %></span>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (typeof notice !== 'undefined' && notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+
+      <% if (metrics) { %>
+        <section class="ws-stat-grid" aria-label="Workspace summary">
+          <article class="ws-stat-card">
+            <span>Total Accounts</span>
+            <strong><%= metrics.totalUsers %></strong>
+          </article>
+          <article class="ws-stat-card">
+            <span>Active Employees</span>
+            <strong><%= metrics.activeEmployees %></strong>
+          </article>
+          <article class="ws-stat-card">
+            <span>Active Interns</span>
+            <strong><%= metrics.activeInterns %></strong>
+          </article>
+          <article class="ws-stat-card">
+            <span>Active Batches</span>
+            <strong><%= metrics.activeBatches %></strong>
+          </article>
+          <article class="ws-stat-card">
+            <span>Selected Candidates</span>
+            <strong><%= metrics.selectedCandidates %></strong>
+          </article>
+        </section>
+      <% } %>
+
+      <% if (typeof internProfile !== 'undefined' && internProfile) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head">
+            <h2>Internship Overview</h2>
+            <p>Your active internship assignment at Jay Dynamic Solutions.</p>
+          </div>
+          <div class="ws-kv-grid">
+            <div><span>Intern ID</span><strong><%= internProfile.internCode %></strong></div>
+            <div><span>Domain</span><strong><%= internProfile.domain ? internProfile.domain.name : '—' %></strong></div>
+            <div><span>Batch</span><strong><%= internProfile.batch ? `${internProfile.batch.name} (${internProfile.batch.batchCode})` : '—' %></strong></div>
+            <div><span>Mentor</span><strong><%= internProfile.mentor ? internProfile.mentor.fullName : 'Unassigned' %></strong></div>
+          </div>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div>
+            <h2>Your Role &amp; Access</h2>
+            <p>Active permissions assigned to your JD WorkSpace account.</p>
+          </div>
+        </div>
+        <div class="ws-chip-row">
+          <% wsUser.roleNames.forEach((roleName) => { %>
+            <span class="ws-chip"><%= roleName %></span>
+          <% }) %>
+        </div>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div>
+            <h2>Recent Sign-In Activity</h2>
+            <p>Last 5 authentication events for your account.</p>
+          </div>
+        </div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Outcome</th>
+                <th>IP Address</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!recentLogins.length) { %>
+                <tr><td colspan="4" class="ws-empty">No recent sign-in records.</td></tr>
+              <% } %>
+              <% recentLogins.forEach((entry) => { %>
+                <tr>
+                  <td><%= new Date(entry.createdAt).toLocaleString() %></td>
+                  <td>
+                    <span class="ws-badge <%= entry.success ? 'is-success' : 'is-danger' %>">
+                      <%= entry.success ? 'Success' : 'Rejected' %>
+                    </span>
+                  </td>
+                  <td><%= entry.ipAddress || '—' %></td>
+                  <td><%= entry.failureReason || 'Authenticated' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('partials/footer') %>

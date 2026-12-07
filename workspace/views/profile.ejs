@@ -1,0 +1,83 @@
+<%- include('partials/header') %>
+<div class="ws-layout">
+  <%- include('partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Account</span>
+        <h1>My Profile</h1>
+      </div>
+      <a href="<%= wsBasePath %>/profile/change-password" class="ws-btn ws-btn-secondary">Change Password</a>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Personal Information</h2>
+          <p>Update your display name and contact phone number.</p>
+        </div>
+        <form method="post" action="<%= wsBasePath %>/profile" class="ws-form-grid">
+          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+          <label class="ws-field">
+            <span>Full Name</span>
+            <input type="text" name="fullName" required maxlength="120" value="<%= wsUser.fullName %>">
+          </label>
+          <label class="ws-field">
+            <span>Phone</span>
+            <input type="text" name="phone" maxlength="32" value="<%= wsUser.phone || '' %>" placeholder="+91 ...">
+          </label>
+          <label class="ws-field">
+            <span>Username</span>
+            <input type="text" value="@<%= wsUser.username %>" disabled>
+          </label>
+          <label class="ws-field">
+            <span>Email</span>
+            <input type="email" value="<%= wsUser.email %>" disabled>
+          </label>
+          <div class="ws-form-actions">
+            <button type="submit" class="ws-btn ws-btn-primary">Save Profile</button>
+          </div>
+        </form>
+      </section>
+
+      <% if (internProfile) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head">
+            <h2>Internship Profile</h2>
+            <p>Assigned internship details and mentor.</p>
+          </div>
+          <div class="ws-kv-grid">
+            <div><span>Intern ID</span><strong><%= internProfile.internCode %></strong></div>
+            <div><span>Domain</span><strong><%= internProfile.domain ? internProfile.domain.name : '—' %></strong></div>
+            <div><span>Batch</span><strong><%= internProfile.batch ? `${internProfile.batch.name} (${internProfile.batch.batchCode})` : '—' %></strong></div>
+            <div><span>Mode</span><strong><%= internProfile.mode %></strong></div>
+            <div><span>Joining Date</span><strong><%= internProfile.joiningDate %></strong></div>
+            <div><span>Mentor</span><strong><%= internProfile.mentor ? internProfile.mentor.fullName : 'Unassigned' %></strong></div>
+          </div>
+        </section>
+      <% } %>
+
+      <% if (employeeProfile) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head">
+            <h2>Employee Record</h2>
+            <p>Organization and designation details.</p>
+          </div>
+          <div class="ws-kv-grid">
+            <div><span>Employee ID</span><strong><%= employeeProfile.employeeCode %></strong></div>
+            <div><span>Department</span><strong><%= employeeProfile.departmentName || '—' %></strong></div>
+            <div><span>Designation</span><strong><%= employeeProfile.designation %></strong></div>
+            <div><span>Employment Type</span><strong><%= employeeProfile.employmentType %></strong></div>
+            <div><span>Joining Date</span><strong><%= employeeProfile.joiningDate %></strong></div>
+            <div><span>Status</span><strong><%= employeeProfile.employmentStatus %></strong></div>
+          </div>
+        </section>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('partials/footer') %>

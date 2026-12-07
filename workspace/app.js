@@ -1,13 +1,22 @@
 const express = require('express');
 const path = require('path');
-const { connectWorkspaceDB, getWorkspaceDatabaseStatus } = require('./config/database');
+const session = require('express-session');
+const { sequelize, connectWorkspaceDB, getWorkspaceDatabaseStatus } = require('./config/database');
+const MySQLSessionStore = require('./middleware/mysqlSessionStore');
 const {
   workspaceSecurityHeaders,
   workspaceNoStore,
   workspaceRequestGuard,
   workspaceErrorHandler,
 } = require('./middleware/security');
+const {
+  attachWorkspaceBasePath,
+  workspaceCsrfProtection,
+} = require('./middleware/auth');
+const { bootstrapSuperAdmin } = require('./services/bootstrapAdmin');
+const webRoutes = require('./routes/web');
 
+const isProduction = process.env.NODE_ENV === 'production';
 const workspaceApp = express();
 
 workspaceApp.disable('x-powered-by');
@@ -17,7 +26,7 @@ workspaceApp.use(express.urlencoded({ extended: false, limit: '32kb' }));
 workspaceApp.use(express.json({ limit: '32kb' }));
 workspaceApp.set('view engine', 'ejs');
 workspaceApp.set('views', path.join(__dirname, 'views'));
-workspaceApp.use(workspaceRequestGuard);
+workspaceApp.use(attachWorkspaceBasePath);
 
 workspaceApp.get('/health', workspaceNoStore, (req, res) => {
   const db = getWorkspaceDatabaseStatus();
@@ -29,22 +38,60 @@ workspaceApp.get('/health', workspaceNoStore, (req, res) => {
   });
 });
 
-workspaceApp.get('/', (req, res) => {
-  res.json({
-    service: 'jd-workspace',
-    phase: 1,
-    status: 'online',
-  });
+workspaceApp.use((req, res, next) => {
+  if (!getWorkspaceDatabaseStatus().ready) {
+    return res.status(503).render('error', {
+      title: 'Workspace Unavailable',
+      statusCode: 503,
+      message: 'JD WorkSpace database is currently unavailable. Please try again shortly.',
+    });
+  }
+  next();
 });
 
+const workspaceSessionStore = new MySQLSessionStore(sequelize);
+const workspaceSessionMiddleware = session({
+  name: isProduction ? '__Host-jds.ws.sid' : 'jds.ws.sid',
+  store: workspaceSessionStore,
+  secret: process.env.SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  rolling: true,
+  cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isProduction,
+    path: '/',
+    maxAge: 2 * 60 * 60 * 1000,
+  },
+});
+
+workspaceApp.use(workspaceSessionMiddleware);
+workspaceApp.use(workspaceRequestGuard);
+workspaceApp.use(workspaceCsrfProtection);
+
+workspaceApp.use('/', webRoutes);
+
 workspaceApp.use((req, res) => {
-  res.status(404).json({ error: 'Workspace endpoint not found.' });
+  res.status(404).render('error', {
+    title: 'Page Not Found',
+    statusCode: 404,
+    message: 'The requested JD WorkSpace page could not be found.',
+  });
 });
 
 workspaceApp.use(workspaceErrorHandler);
 
-connectWorkspaceDB().catch((error) => {
-  console.error('JD WorkSpace database setup failed:', error.message);
-});
+connectWorkspaceDB()
+  .then((status) => {
+    if (status.ready) {
+      return bootstrapSuperAdmin().catch((error) => {
+        console.error('JD WorkSpace Super Admin bootstrap error:', error.message);
+      });
+    }
+  })
+  .catch((error) => {
+    console.error('JD WorkSpace database setup failed:', error.message);
+  });
 
 module.exports = workspaceApp;

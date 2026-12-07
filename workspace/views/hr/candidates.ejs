@@ -1,0 +1,118 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Recruitment</span>
+        <h1>Candidates &amp; Selection</h1>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Add Candidate</h2>
+          <p>Register an applicant for evaluation and onboarding.</p>
+        </div>
+        <form method="post" action="<%= wsBasePath %>/hr/candidates" class="ws-form-grid">
+          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+          <label class="ws-field"><span>Full Name *</span><input type="text" name="fullName" required></label>
+          <label class="ws-field"><span>Email *</span><input type="email" name="email" required></label>
+          <label class="ws-field"><span>Phone *</span><input type="text" name="phone" required></label>
+          <label class="ws-field">
+            <span>Role</span>
+            <select name="appliedRole">
+              <option value="intern">Intern</option>
+              <option value="employee">Employee</option>
+            </select>
+          </label>
+          <label class="ws-field">
+            <span>Domain</span>
+            <select name="domainId">
+              <option value="">Select domain</option>
+              <% domains.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %> (<%= d.category %>)</option><% }) %>
+            </select>
+          </label>
+          <label class="ws-field"><span>College</span><input type="text" name="college"></label>
+          <label class="ws-field"><span>Degree / Branch</span><input type="text" name="branch" placeholder="e.g. B.Tech CSE"></label>
+          <label class="ws-field"><span>City</span><input type="text" name="city"></label>
+          <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Add Candidate</button></div>
+        </form>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Candidate Pipeline</h2>
+          <form method="get" action="<%= wsBasePath %>/hr/candidates" class="ws-filter-bar">
+            <input type="text" name="q" value="<%= search %>" placeholder="Search name, email, phone">
+            <select name="status">
+              <option value="">All Statuses</option>
+              <% statuses.forEach((s) => { %><option value="<%= s %>" <%= statusFilter === s ? 'selected' : '' %>><%= s %></option><% }) %>
+            </select>
+            <button type="submit" class="ws-btn ws-btn-secondary">Filter</button>
+          </form>
+        </div>
+
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead>
+              <tr>
+                <th>Candidate</th>
+                <th>Domain</th>
+                <th>Status</th>
+                <th>Update Stage</th>
+                <th>Onboarding</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!candidates.length) { %>
+                <tr><td colspan="5" class="ws-empty">No candidates found.</td></tr>
+              <% } %>
+              <% candidates.forEach((c) => { %>
+                <tr>
+                  <td>
+                    <strong><%= c.fullName %></strong><br>
+                    <small><%= c.email %> • <%= c.phone %></small>
+                  </td>
+                  <td><%= c.domain ? c.domain.name : '—' %></td>
+                  <td><span class="ws-badge is-info"><%= c.status %></span></td>
+                  <td>
+                    <form method="post" action="<%= wsBasePath %>/hr/candidates/<%= c.id %>/status" class="ws-inline-form">
+                      <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                      <select name="status">
+                        <% statuses.forEach((s) => { %><option value="<%= s %>" <%= c.status === s ? 'selected' : '' %>><%= s %></option><% }) %>
+                      </select>
+                      <button type="submit" class="ws-btn ws-btn-sm">Save</button>
+                    </form>
+                  </td>
+                  <td>
+                    <% if (c.convertedUserId) { %>
+                      <span class="ws-badge is-success">Converted</span>
+                    <% } else if (c.status === 'Selected' || c.status === 'Joining Confirmed') { %>
+                      <form method="post" action="<%= wsBasePath %>/hr/candidates/<%= c.id %>/convert" class="ws-inline-form">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <select name="batchId">
+                          <option value="">No batch</option>
+                          <% batches.forEach((b) => { %><option value="<%= b.id %>"><%= b.batchCode %></option><% }) %>
+                        </select>
+                        <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Convert to Intern</button>
+                      </form>
+                    <% } else { %>
+                      <small class="ws-muted">Select candidate first</small>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

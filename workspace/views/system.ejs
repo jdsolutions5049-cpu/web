@@ -1,0 +1,48 @@
+<%- include('partials/header') %>
+<div class="ws-layout">
+  <%- include('partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation">
+        <i class="bi bi-list"></i>
+      </button>
+      <div>
+        <span class="ws-eyebrow">Super Admin</span>
+        <h1>System Governance &amp; Role Hierarchy</h1>
+      </div>
+    </header>
+    <div class="ws-content">
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div>
+            <h2>RBAC Role Definitions</h2>
+            <p>Super Admin exclusive governance view.</p>
+          </div>
+        </div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead>
+              <tr>
+                <th>Level</th>
+                <th>Role</th>
+                <th>Slug</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% roles.forEach((role) => { %>
+                <tr>
+                  <td><strong><%= role.hierarchyLevel %></strong></td>
+                  <td><%= role.name %></td>
+                  <td><code><%= role.slug %></code></td>
+                  <td><%= role.description %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('partials/footer') %>

@@ -1,0 +1,32 @@
+<aside class="ws-sidebar" id="wsSidebar">
+  <div class="ws-brand">
+    <div class="ws-brand-mark">JD</div>
+    <div>
+      <strong>JD WorkSpace</strong>
+      <small>Jay Dynamic Solutions</small>
+    </div>
+  </div>
+
+  <div class="ws-user-card">
+    <span class="ws-role-pill"><%= wsUser.primaryRoleName %></span>
+    <strong><%= wsUser.fullName %></strong>
+    <small>@<%= wsUser.username %></small>
+  </div>
+
+  <nav class="ws-nav" aria-label="Workspace navigation">
+    <% wsNavItems.forEach((item) => { %>
+      <a href="<%= wsBasePath %><%= item.path %>" class="<%= wsCurrentPath === item.path ? 'is-active' : '' %>">
+        <i class="bi <%= item.icon %>" aria-hidden="true"></i>
+        <span><%= item.label %></span>
+      </a>
+    <% }) %>
+  </nav>
+
+  <form class="ws-logout-form" method="post" action="<%= wsBasePath %>/logout">
+    <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+    <button type="submit" class="ws-logout-btn">
+      <i class="bi bi-box-arrow-left" aria-hidden="true"></i>
+      <span>Sign Out</span>
+    </button>
+  </form>
+</aside>

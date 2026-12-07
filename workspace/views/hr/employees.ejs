@@ -1,0 +1,76 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Workforce</span>
+        <h1>Employee Management</h1>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Onboard Employee</h2>
+          <p>Generates an Employee ID (JDS-EMP-YYYY-0001) and assigns their workspace role.</p>
+        </div>
+        <form method="post" action="<%= wsBasePath %>/hr/employees" class="ws-form-grid">
+          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+          <label class="ws-field"><span>Full Name *</span><input type="text" name="fullName" required></label>
+          <label class="ws-field"><span>Email *</span><input type="email" name="email" required></label>
+          <label class="ws-field"><span>Phone</span><input type="text" name="phone"></label>
+          <label class="ws-field"><span>Department</span><input type="text" name="departmentName" placeholder="e.g. Engineering"></label>
+          <label class="ws-field"><span>Designation *</span><input type="text" name="designation" required placeholder="e.g. Senior Developer"></label>
+          <label class="ws-field">
+            <span>Workspace Role *</span>
+            <select name="roleSlug">
+              <% roles.forEach((r) => { %><option value="<%= r.slug %>"><%= r.name %></option><% }) %>
+            </select>
+          </label>
+          <label class="ws-field">
+            <span>Employment Type</span>
+            <select name="employmentType">
+              <option value="Full-Time">Full-Time</option>
+              <option value="Part-Time">Part-Time</option>
+              <option value="Contract">Contract</option>
+              <option value="Probation">Probation</option>
+            </select>
+          </label>
+          <label class="ws-field"><span>Joining Date *</span><input type="date" name="joiningDate" required></label>
+          <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Create Employee</button></div>
+        </form>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Employee Directory</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Employee ID</th><th>Name</th><th>Department / Designation</th><th>Type</th><th>Joining Date</th><th>Status</th></tr></thead>
+            <tbody>
+              <% if (!employees.length) { %><tr><td colspan="6" class="ws-empty">No employees onboarded yet.</td></tr><% } %>
+              <% employees.forEach((e) => { %>
+                <tr>
+                  <td><code><%= e.employeeCode %></code></td>
+                  <td>
+                    <strong><%= e.user ? e.user.fullName : '—' %></strong><br>
+                    <small><%= e.user ? e.user.email : '' %></small>
+                  </td>
+                  <td><%= e.designation %><br><small><%= e.departmentName || '—' %></small></td>
+                  <td><%= e.employmentType %></td>
+                  <td><%= e.joiningDate %></td>
+                  <td><span class="ws-badge is-success"><%= e.employmentStatus %></span></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

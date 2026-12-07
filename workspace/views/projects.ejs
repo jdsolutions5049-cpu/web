@@ -1,0 +1,26 @@
+<%- include('partials/header') %>
+<div class="ws-layout">
+  <%- include('partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation">
+        <i class="bi bi-list"></i>
+      </button>
+      <div>
+        <span class="ws-eyebrow">Operations</span>
+        <h1>Projects &amp; Tasks</h1>
+      </div>
+    </header>
+    <div class="ws-content">
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div>
+            <h2>Module Scheduled for Next Phase</h2>
+            <p>Authenticated as <strong><%= wsUser.primaryRoleName %></strong>. Project &amp; task workflows will be enabled after Phase 2A.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('partials/footer') %>

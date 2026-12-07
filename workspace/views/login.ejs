@@ -1,0 +1,44 @@
+<%- include('partials/header') %>
+<main class="ws-auth-shell">
+  <section class="ws-auth-card" aria-labelledby="ws-login-heading">
+    <div class="ws-auth-brand">
+      <div class="ws-brand-mark">JD</div>
+      <div>
+        <span>Jay Dynamic Solutions</span>
+        <small>Internal Operations Portal</small>
+      </div>
+    </div>
+
+    <h1 id="ws-login-heading">Sign in to JD WorkSpace</h1>
+    <p class="ws-auth-subtitle">Access is restricted to authorized team members and interns.</p>
+
+    <% if (typeof error !== 'undefined' && error) { %>
+      <div class="ws-alert ws-alert-error" role="alert">
+        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+        <span><%= error %></span>
+      </div>
+    <% } %>
+
+    <form method="post" action="<%= wsBasePath %>/login" class="ws-form" autocomplete="on">
+      <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+
+      <label class="ws-field">
+        <span>Username or Email</span>
+        <input type="text" name="identifier" required autocomplete="username" placeholder="username or name@jdsolutionss.com">
+      </label>
+
+      <label class="ws-field">
+        <span>Password</span>
+        <input type="password" name="password" required autocomplete="current-password" placeholder="Enter your password">
+      </label>
+
+      <button type="submit" class="ws-btn ws-btn-primary ws-btn-full">
+        <span>Sign In</span>
+        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+      </button>
+    </form>
+
+    <p class="ws-auth-footnote">Need an account? Contact HR or your JD WorkSpace Administrator.</p>
+  </section>
+</main>
+<%- include('partials/footer') %>

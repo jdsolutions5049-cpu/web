@@ -1,0 +1,10 @@
+<%- include('partials/header') %>
+<main class="ws-auth-shell">
+  <section class="ws-auth-card ws-error-card">
+    <div class="ws-error-code"><%= typeof statusCode !== 'undefined' ? statusCode : 500 %></div>
+    <h1><%= typeof title !== 'undefined' ? title : 'Request Error' %></h1>
+    <p class="ws-auth-subtitle"><%= typeof message !== 'undefined' ? message : 'An unexpected error occurred.' %></p>
+    <a href="<%= wsBasePath %>/dashboard" class="ws-btn ws-btn-primary">Return to Workspace</a>
+  </section>
+</main>
+<%- include('partials/footer') %>

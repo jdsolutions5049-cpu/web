@@ -1,0 +1,147 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Onboarding</span>
+        <h1><%= isMentorOnly ? 'Assigned Interns' : 'Intern Management' %></h1>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% if (!isMentorOnly) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head">
+            <h2>Onboard New Intern</h2>
+            <p>Generates a unique Intern ID (JDS-INT-YYYY-0001), temporary password, and welcome email.</p>
+          </div>
+          <form method="post" action="<%= wsBasePath %>/hr/interns" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field"><span>Full Name *</span><input type="text" name="fullName" required></label>
+            <label class="ws-field"><span>Email *</span><input type="email" name="email" required></label>
+            <label class="ws-field"><span>Phone *</span><input type="text" name="phone" required></label>
+            <label class="ws-field"><span>Joining Date *</span><input type="date" name="joiningDate" required></label>
+            <label class="ws-field">
+              <span>Domain</span>
+              <select name="domainId">
+                <option value="">Select domain</option>
+                <% domains.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Batch</span>
+              <select name="batchId">
+                <option value="">Select batch</option>
+                <% batches.forEach((b) => { %><option value="<%= b.id %>"><%= b.name %> (<%= b.batchCode %>)</option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Mentor</span>
+              <select name="mentorUserId">
+                <option value="">Unassigned</option>
+                <% mentors.forEach((m) => { %><option value="<%= m.id %>"><%= m.fullName %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Mode</span>
+              <select name="mode">
+                <option value="Offline">Offline</option>
+                <option value="Online">Online</option>
+                <option value="Hybrid">Hybrid</option>
+              </select>
+            </label>
+            <label class="ws-field"><span>College</span><input type="text" name="college"></label>
+            <label class="ws-field"><span>Duration</span><input type="text" name="durationLabel" placeholder="e.g. 6 Months"></label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Create Intern &amp; Send Welcome Email</button></div>
+          </form>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Intern Directory</h2>
+          <form method="get" action="<%= wsBasePath %>/hr/interns" class="ws-filter-bar">
+            <input type="text" name="q" value="<%= search %>" placeholder="Search name, email, username">
+            <button type="submit" class="ws-btn ws-btn-secondary">Search</button>
+          </form>
+        </div>
+
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead>
+              <tr>
+                <th>Intern ID</th>
+                <th>Intern</th>
+                <th>Domain / Batch</th>
+                <th>Mentor</th>
+                <th>Status</th>
+                <% if (!isMentorOnly) { %><th>Actions</th><% } %>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!interns.length) { %><tr><td colspan="<%= isMentorOnly ? 5 : 6 %>" class="ws-empty">No interns found.</td></tr><% } %>
+              <% interns.forEach((i) => { %>
+                <tr>
+                  <td><code><%= i.internCode %></code></td>
+                  <td>
+                    <strong><%= i.user ? i.user.fullName : '—' %></strong><br>
+                    <small><%= i.user ? i.user.email : '' %> • @<%= i.user ? i.user.username : '' %></small>
+                  </td>
+                  <td>
+                    <%= i.domain ? i.domain.name : '—' %><br>
+                    <small><%= i.batch ? i.batch.batchCode : 'No batch' %> • <%= i.mode %></small>
+                  </td>
+                  <td><%= i.mentor ? i.mentor.fullName : 'Unassigned' %></td>
+                  <td><span class="ws-badge is-info"><%= i.completionStatus %></span></td>
+                  <% if (!isMentorOnly) { %>
+                    <td>
+                      <div class="ws-inline-actions">
+                        <form method="post" action="<%= wsBasePath %>/hr/interns/<%= i.id %>/resend-welcome">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <button type="submit" class="ws-btn ws-btn-sm">Resend Email</button>
+                        </form>
+                        <% if (i.completionStatus !== 'converted') { %>
+                          <form method="post" action="<%= wsBasePath %>/hr/interns/<%= i.id %>/convert-employee">
+                            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                            <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Convert to Employee</button>
+                          </form>
+                        <% } %>
+                      </div>
+                    </td>
+                  <% } %>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <% if (!isMentorOnly && emailLogs.length) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Recent Welcome Email Delivery</h2></div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Recipient</th><th>Subject</th><th>Status</th><th>Details</th></tr></thead>
+              <tbody>
+                <% emailLogs.forEach((log) => { %>
+                  <tr>
+                    <td><%= log.recipientEmail %></td>
+                    <td><%= log.subject %></td>
+                    <td><span class="ws-badge is-<%= log.status === 'sent' ? 'success' : (log.status === 'skipped' ? 'warn' : 'danger') %>"><%= log.status %></span></td>
+                    <td><%= log.errorMessage || 'Delivered' %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>
