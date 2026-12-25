@@ -1,0 +1,194 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: meeting.title, breadcrumb: `Meetings / ${meeting.meetingType || 'Meeting'}` }) %>
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div>
+            <h2><%= meeting.title %></h2>
+            <p><%= meeting.purpose || `${meeting.meetingType || 'Meeting'} · ${meeting.scopeType}` %></p>
+          </div>
+          <div class="ws-inline-actions">
+            <span class="ws-chip"><%= meeting.status %></span>
+            <a href="<%= wsBasePath %>/meetings" class="ws-btn ws-btn-sm ws-btn-ghost">Back to Meetings</a>
+          </div>
+        </div>
+        <div class="ws-kv-grid">
+          <div><span>Organizer</span><strong><%= meeting.organizer ? meeting.organizer.fullName : '—' %></strong></div>
+          <div><span>Start (IST)</span><strong><%= formatIstTimestamp(meeting.scheduledStart) %></strong></div>
+          <div><span>End (IST)</span><strong><%= formatIstTimestamp(meeting.scheduledEnd) %></strong></div>
+          <div><span>Timezone</span><strong><%= meeting.timezone || 'Asia/Kolkata' %></strong></div>
+          <div><span>Location</span><strong><%= meeting.locationType || 'Meeting' %> · <%= meeting.locationOrLink || '—' %></strong></div>
+          <div><span>Participants</span><strong><%= participants.length %></strong></div>
+        </div>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-tabs">
+          <button type="button" class="ws-tab-btn is-active" data-tab-group="mtgDetail" data-tab-target="mdOverview">Overview &amp; RSVP</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="mtgDetail" data-tab-target="mdParticipants">Participants (<%= participants.length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="mtgDetail" data-tab-target="mdMinutes">Minutes (<%= minutes.length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="mtgDetail" data-tab-target="mdDecisions">Decisions (<%= decisions.length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="mtgDetail" data-tab-target="mdActions">Action Items (<%= actionItems.length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="mtgDetail" data-tab-target="mdHistory">Activity History (<%= activityHistory.length %>)</button>
+        </div>
+
+        <div id="mdOverview" data-tab-panel-group="mtgDetail">
+          <% if (meeting.agenda) { %><p style="margin-bottom:14px;"><strong>Planned Agenda:</strong> <%= meeting.agenda %></p><% } %>
+          <% if (myParticipant) { %>
+            <form method="post" action="<%= wsBasePath %>/meetings/<%= meeting.id %>/rsvp" class="ws-inline-form" style="margin-bottom:16px;">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <span>My RSVP (<strong><%= myParticipant.rsvpStatus %></strong>):</span>
+              <button type="submit" name="rsvpStatus" value="Accepted" class="ws-btn ws-btn-sm ws-btn-primary">Accept</button>
+              <button type="submit" name="rsvpStatus" value="Tentative" class="ws-btn ws-btn-sm ws-btn-secondary">Tentative</button>
+              <button type="submit" name="rsvpStatus" value="Declined" class="ws-btn ws-btn-sm ws-btn-danger">Decline</button>
+            </form>
+          <% } %>
+          <% if (isOrganizerOrAdmin && meeting.status !== 'Cancelled') { %>
+            <div class="ws-grid-2">
+              <form method="post" action="<%= wsBasePath %>/meetings/<%= meeting.id %>/reschedule" class="ws-form-grid">
+                <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                <div class="ws-field"><label>New Start</label><input type="datetime-local" name="scheduledStart" required></div>
+                <div class="ws-field"><label>New End</label><input type="datetime-local" name="scheduledEnd" required></div>
+                <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Reschedule Meeting</button></div>
+              </form>
+              <form method="post" action="<%= wsBasePath %>/meetings/<%= meeting.id %>/cancel" class="ws-form-grid">
+                <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                <div class="ws-field" style="grid-column:1 / -1;"><label>Cancellation Reason *</label><input type="text" name="cancellationReason" placeholder="Reason for cancellation" required></div>
+                <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-sm ws-btn-danger">Cancel Meeting</button></div>
+              </form>
+            </div>
+          <% } %>
+        </div>
+
+        <div id="mdParticipants" data-tab-panel-group="mtgDetail" hidden>
+          <p class="ws-help" style="margin-bottom:10px;">Meeting attendance is tracked independently and never modifies employee attendance logs.</p>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Participant</th><th>RSVP</th><th>Meeting Attendance</th><% if (isOrganizerOrAdmin) { %><th>Mark</th><% } %></tr></thead>
+              <tbody>
+                <% participants.forEach((p) => { %>
+                  <tr>
+                    <td><%= p.user ? p.user.fullName : '—' %></td>
+                    <td><%= p.rsvpStatus %></td>
+                    <td><span class="ws-chip"><%= p.attendanceStatus %></span></td>
+                    <% if (isOrganizerOrAdmin) { %>
+                      <td>
+                        <form method="post" action="<%= wsBasePath %>/meetings/<%= meeting.id %>/attendance" class="ws-inline-form">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <input type="hidden" name="participantId" value="<%= p.id %>">
+                          <select name="attendanceStatus"><option value="Present">Present</option><option value="Absent">Absent</option><option value="Excused">Excused</option></select>
+                          <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Save</button>
+                        </form>
+                      </td>
+                    <% } %>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="mdMinutes" data-tab-panel-group="mtgDetail" hidden>
+          <form method="post" action="<%= wsBasePath %>/meetings/<%= meeting.id %>/minutes" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <div class="ws-field" style="grid-column:1 / -1;"><label>Agenda Summary</label><textarea name="agendaSummary" rows="2"></textarea></div>
+            <div class="ws-field" style="grid-column:1 / -1;"><label>Actual Discussion Notes *</label><textarea name="discussionNotes" rows="3" required></textarea></div>
+            <div class="ws-field" style="grid-column:1 / -1;"><label>Next Steps / Follow-Up</label><textarea name="followUpNotes" rows="2"></textarea></div>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Save New Minutes Version</button></div>
+          </form>
+          <% minutes.forEach((min) => { %>
+            <div style="border-top:1px solid var(--ws-line);padding-top:12px;margin-top:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong>Version v<%= min.versionNumber %> &middot; <%= min.isFinalized ? 'FINALIZED (Immutable)' : 'Draft' %></strong>
+                <% if (!min.isFinalized && isOrganizerOrAdmin) { %>
+                  <form method="post" action="<%= wsBasePath %>/meetings/<%= meeting.id %>/minutes/<%= min.id %>/finalize">
+                    <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                    <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Finalize v<%= min.versionNumber %></button>
+                  </form>
+                <% } %>
+              </div>
+              <p><%= min.discussionNotes %></p>
+              <% if (min.followUpNotes) { %><p><small><strong>Follow-up:</strong> <%= min.followUpNotes %></small></p><% } %>
+            </div>
+          <% }) %>
+        </div>
+
+        <div id="mdDecisions" data-tab-panel-group="mtgDetail" hidden>
+          <form method="post" action="<%= wsBasePath %>/meetings/<%= meeting.id %>/decisions" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <div class="ws-field"><label>Decision Title *</label><input type="text" name="title" required></div>
+            <div class="ws-field"><label>Owner</label><select name="ownerUserId"><% activeUsers.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %></option><% }) %></select></div>
+            <div class="ws-field" style="grid-column:1 / -1;"><label>Decision Details *</label><textarea name="decisionText" rows="2" required></textarea></div>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Record Decision</button></div>
+          </form>
+          <ul class="ws-list" style="margin-top:12px;">
+            <% decisions.forEach((d) => { %>
+              <li><a href="<%= wsBasePath %>/decisions/<%= d.id %>"><code><%= d.decisionCode %></code> <strong><%= d.title %></strong></a> (<%= d.status %>) &mdash; <%= d.decisionText %></li>
+            <% }) %>
+          </ul>
+        </div>
+
+        <div id="mdActions" data-tab-panel-group="mtgDetail" hidden>
+          <form method="post" action="<%= wsBasePath %>/meetings/<%= meeting.id %>/action-items" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <div class="ws-field"><label>Title *</label><input type="text" name="title" required></div>
+            <div class="ws-field"><label>Assignee</label><select name="assigneeUserId"><option value="">—</option><% activeUsers.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %></option><% }) %></select></div>
+            <div class="ws-field"><label>Due Date</label><input type="date" name="dueDate"></div>
+            <div class="ws-field"><label>Project (for task conversion)</label><select name="projectId"><option value="">—</option><% projects.forEach((p) => { %><option value="<%= p.id %>"><%= p.projectCode %> - <%= p.name %></option><% }) %></select></div>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Add Action Item</button></div>
+          </form>
+          <div class="ws-table-wrap" style="margin-top:12px;">
+            <table class="ws-table">
+              <thead><tr><th>Action Item</th><th>Assignee</th><th>Due Date</th><th>Linked Task</th><th>Convert</th></tr></thead>
+              <tbody>
+                <% actionItems.forEach((item) => { %>
+                  <tr>
+                    <td><strong><%= item.title %></strong></td>
+                    <td><%= item.assignee ? item.assignee.fullName : '—' %></td>
+                    <td><%= item.dueDate || '—' %></td>
+                    <td><%= item.linkedTask ? `${item.linkedTask.taskCode} (${item.linkedTask.status})` : 'Not linked' %></td>
+                    <td>
+                      <% if (!item.linkedTaskId) { %>
+                        <form method="post" action="<%= wsBasePath %>/meetings/<%= meeting.id %>/action-items/<%= item.id %>/convert-task" class="ws-inline-form">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <% if (!item.projectId) { %>
+                            <select name="projectId" required><option value="">Project...</option><% projects.forEach((p) => { %><option value="<%= p.id %>"><%= p.projectCode %></option><% }) %></select>
+                          <% } %>
+                          <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Convert to Task</button>
+                        </form>
+                      <% } else { %>
+                        <span class="ws-chip">Linked</span>
+                      <% } %>
+                    </td>
+                  </tr>
+                <% }) %>
+                <% if (!actionItems.length) { %><tr><td colspan="5" class="ws-empty">No action items added yet.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="mdHistory" data-tab-panel-group="mtgDetail" hidden>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Time (IST)</th><th>Actor</th><th>Action</th></tr></thead>
+              <tbody>
+                <% activityHistory.forEach((h) => { %>
+                  <tr><td><small><%= formatIstTimestamp(h.createdAt) %></small></td><td><%= h.actorName || 'System' %></td><td><code><%= h.action %></code></td></tr>
+                <% }) %>
+                <% if (!activityHistory.length) { %><tr><td colspan="3" class="ws-empty">No activity history recorded yet.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

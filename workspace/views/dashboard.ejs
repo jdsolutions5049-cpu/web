@@ -2,114 +2,1106 @@
 <div class="ws-layout">
   <%- include('partials/sidebar') %>
   <div class="ws-main">
-    <header class="ws-topbar">
-      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation">
-        <i class="bi bi-list"></i>
-      </button>
-      <div>
-        <span class="ws-eyebrow">JD WorkSpace</span>
-        <h1>Welcome, <%= wsUser.fullName %></h1>
-      </div>
-      <div class="ws-topbar-meta">
-        <span class="ws-status-dot is-active"></span>
-        <span><%= wsUser.primaryRoleName %></span>
-      </div>
-    </header>
+    <%- include('partials/topbar', { pageTitle: roleKey === 'super_admin' ? 'Company Owner Control Room' : `Welcome, ${wsUser.fullName}`, breadcrumb: roleKey === 'super_admin' ? 'Overview / Control Room' : 'JD WorkSpace' }) %>
 
     <div class="ws-content">
       <% if (typeof notice !== 'undefined' && notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
 
-      <% if (metrics) { %>
-        <section class="ws-stat-grid" aria-label="Workspace summary">
-          <article class="ws-stat-card">
-            <span>Total Accounts</span>
-            <strong><%= metrics.totalUsers %></strong>
-          </article>
-          <article class="ws-stat-card">
-            <span>Active Employees</span>
-            <strong><%= metrics.activeEmployees %></strong>
-          </article>
-          <article class="ws-stat-card">
-            <span>Active Interns</span>
-            <strong><%= metrics.activeInterns %></strong>
-          </article>
-          <article class="ws-stat-card">
-            <span>Active Batches</span>
-            <strong><%= metrics.activeBatches %></strong>
-          </article>
-          <article class="ws-stat-card">
-            <span>Selected Candidates</span>
-            <strong><%= metrics.selectedCandidates %></strong>
-          </article>
-        </section>
-      <% } %>
-
-      <% if (typeof internProfile !== 'undefined' && internProfile) { %>
-        <section class="ws-panel">
-          <div class="ws-panel-head">
-            <h2>Internship Overview</h2>
-            <p>Your active internship assignment at Jay Dynamic Solutions.</p>
+      <!-- ==================== 1. SUPER ADMIN — OWNER CONTROL ROOM ==================== -->
+      <% if (roleKey === 'super_admin' && metrics) { %>
+        <%
+          const hrIst = Number(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour: 'numeric', hour12: false }));
+          const greeting = hrIst < 12 ? 'Good morning' : (hrIst < 17 ? 'Good afternoon' : 'Good evening');
+          const totalWorkforce = metrics.activeEmployees + metrics.totalInternProfiles;
+        %>
+        <section class="ws-hero-band">
+          <div>
+            <h2><%= greeting %>, <%= wsUser.fullName %></h2>
+            <p>Your company operations at a glance across Jay Dynamic Solutions.</p>
           </div>
-          <div class="ws-kv-grid">
-            <div><span>Intern ID</span><strong><%= internProfile.internCode %></strong></div>
-            <div><span>Domain</span><strong><%= internProfile.domain ? internProfile.domain.name : '—' %></strong></div>
-            <div><span>Batch</span><strong><%= internProfile.batch ? `${internProfile.batch.name} (${internProfile.batch.batchCode})` : '—' %></strong></div>
-            <div><span>Mentor</span><strong><%= internProfile.mentor ? internProfile.mentor.fullName : 'Unassigned' %></strong></div>
+          <div class="ws-chip-row">
+            <a href="<%= wsBasePath %>/admin/projects" class="ws-btn ws-btn-sm ws-btn-secondary"><i class="bi bi-kanban"></i> Portfolio</a>
+            <a href="<%= wsBasePath %>/admin/approvals" class="ws-btn ws-btn-sm ws-btn-primary"><i class="bi bi-check2-circle"></i> Approval Center (<%= metrics.pendingApprovals %>)</a>
           </div>
         </section>
-      <% } %>
 
-      <section class="ws-panel">
-        <div class="ws-panel-head">
-          <div>
-            <h2>Your Role &amp; Access</h2>
-            <p>Active permissions assigned to your JD WorkSpace account.</p>
-          </div>
-        </div>
-        <div class="ws-chip-row">
-          <% wsUser.roleNames.forEach((roleName) => { %>
-            <span class="ws-chip"><%= roleName %></span>
-          <% }) %>
-        </div>
-      </section>
+        <!-- Asymmetric 4-Card Executive KPI Strip -->
+        <section class="ws-kpi-asymmetric" aria-label="Company Overview KPIs">
+          <a href="<%= wsBasePath %>/admin/workforce" class="ws-stat-card ws-stat-link">
+            <span>Total Workforce <i class="bi bi-people"></i></span>
+            <strong><%= totalWorkforce %></strong>
+            <small class="ws-stat-sub"><%= metrics.activeEmployees %> employees · <%= metrics.activeInterns %> active / <%= metrics.convertedInterns %> converted interns (<%= metrics.uniqueWorkforcePersons %> unique)</small>
+          </a>
 
-      <section class="ws-panel">
-        <div class="ws-panel-head">
-          <div>
-            <h2>Recent Sign-In Activity</h2>
-            <p>Last 5 authentication events for your account.</p>
-          </div>
+          <a href="<%= wsBasePath %>/admin/projects" class="ws-stat-card ws-stat-link">
+            <span>Active Projects <i class="bi bi-kanban"></i></span>
+            <strong><%= metrics.activeProjects %></strong>
+            <small class="ws-stat-sub"><%= metrics.avgProjectProgress %>% avg progress · <%= metrics.delayedProjects %> delayed · <%= metrics.atRiskProjects %> at risk</small>
+          </a>
+
+          <a href="<%= wsBasePath %>/admin/approvals" class="ws-stat-card ws-stat-link <%= metrics.pendingApprovals > 0 ? 'ws-attention-card' : '' %>">
+            <span>Pending Approvals <i class="bi bi-exclamation-circle"></i></span>
+            <strong><%= metrics.pendingApprovals %></strong>
+            <small class="ws-stat-sub"><%= roleData.pendingInternApprovals %> intern · <%= roleData.pendingEmployeeApprovals %> emp · <%= metrics.pendingHrLeaves %> HR leave · <%= roleData.pendingApprovalRequests %> req</small>
+          </a>
+
+          <a href="<%= wsBasePath %>/admin/live-monitor" class="ws-stat-card ws-stat-link">
+            <span>Today's Attendance <i class="bi bi-clock-history"></i></span>
+            <strong><%= metrics.todayPresentCount %></strong>
+            <small class="ws-stat-sub"><%= metrics.liveWorkingCount %> live working · Failed logins 24h: <%= metrics.failedLogins24h %> (<%= metrics.recentSecurityLogins %> all-time)</small>
+          </a>
+        </section>
+
+        <!-- Wide Row: Project Portfolio Health (Left) + Live Workforce Monitor (Right) -->
+        <div class="ws-grid-asymmetric">
+          <% if (roleData.portfolioAnalytics) { const pa = roleData.portfolioAnalytics; %>
+            <section class="ws-panel" aria-label="Project Portfolio Health">
+              <div class="ws-panel-head">
+                <div>
+                  <h2>Project Portfolio Health &amp; Lifecycle</h2>
+                  <p>Live MySQL distribution across <%= pa.totalProjects %> project(s) · Click any category to filter portfolio.</p>
+                </div>
+                <a href="<%= wsBasePath %>/admin/projects" class="ws-btn ws-btn-sm ws-btn-secondary">Open Portfolio</a>
+              </div>
+
+              <div class="ws-grid-2">
+                <div class="ws-analytics-card">
+                  <h3>Project Health</h3>
+                  <% if (pa.totalProjects > 0) { %>
+                    <div class="ws-bar-chart" role="img" aria-label="Project Health Distribution">
+                      <% pa.healthDistribution.forEach((item) => { const pct = pa.totalProjects ? Math.round((item.count / pa.totalProjects) * 100) : 0; %>
+                        <a href="<%= wsBasePath %>/admin/projects" class="ws-bar-row" title="<%= item.health %>: <%= item.count %> project(s) (<%= pct %>%)">
+                          <span class="ws-bar-label"><%= item.health %></span>
+                          <span class="ws-bar-track"><span class="ws-bar-fill" style="width:<%= pct %>%;background:<%= item.color %>"></span></span>
+                          <span class="ws-bar-val"><%= item.count %></span>
+                        </a>
+                      <% }) %>
+                    </div>
+                  <% } else { %><p class="ws-empty">No projects created yet.</p><% } %>
+                </div>
+
+                <div class="ws-analytics-card">
+                  <h3>Lifecycle Status</h3>
+                  <% if (pa.totalProjects > 0) { %>
+                    <div class="ws-bar-chart" role="img" aria-label="Projects by Lifecycle Status">
+                      <% pa.statusDistribution.forEach((item) => { const pct = pa.totalProjects ? Math.round((item.count / pa.totalProjects) * 100) : 0; %>
+                        <a href="<%= wsBasePath %>/admin/projects?status=<%= encodeURIComponent(item.status) %>" class="ws-bar-row" title="<%= item.status %>: <%= item.count %> project(s) (<%= pct %>%)">
+                          <span class="ws-bar-label"><%= item.status %></span>
+                          <span class="ws-bar-track"><span class="ws-bar-fill" style="width:<%= pct %>%;background:<%= item.color %>"></span></span>
+                          <span class="ws-bar-val"><%= item.count %></span>
+                        </a>
+                      <% }) %>
+                    </div>
+                  <% } else { %><p class="ws-empty">No lifecycle data yet.</p><% } %>
+                </div>
+              </div>
+
+              <div class="ws-chip-row" style="margin-top:14px;">
+                <span class="ws-badge is-neutral"><%= metrics.needsPmProjects %> needing PM</span>
+                <span class="ws-badge is-warn"><%= metrics.nearingDeadlineProjects %> due within 7 days</span>
+                <span class="ws-badge is-danger"><%= metrics.overdueHighCriticalTasks %> overdue high/critical tasks</span>
+                <a href="<%= wsBasePath %>/admin/notifications" class="ws-badge is-info">Inbox: <%= metrics.unreadNotificationCount %> unread</a>
+              </div>
+            </section>
+          <% } %>
+
+          <section class="ws-panel" aria-label="Live Workforce Monitor">
+            <div class="ws-panel-head">
+              <div>
+                <h2>Live Workforce Monitor</h2>
+                <p>Working: <%= roleData.monitorCounts?.working || 0 %> · Break: <%= roleData.monitorCounts?.onBreak || 0 %> · Leave: <%= roleData.monitorCounts?.onLeave || 0 %> · Off: <%= roleData.monitorCounts?.notCheckedIn || 0 %></p>
+              </div>
+              <a href="<%= wsBasePath %>/admin/live-monitor" class="ws-btn ws-btn-sm ws-btn-secondary">Live View</a>
+            </div>
+            <% if (roleData.monitorPeople && roleData.monitorPeople.length) { %>
+              <div class="ws-monitor-list">
+                <% roleData.monitorPeople.forEach((mp) => {
+                  const initials = String(mp.fullName || 'U').split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join('');
+                  const stateTone = mp.state === 'Working' ? 'success' : (mp.state === 'On Break' ? 'warn' : (mp.state === 'On Leave' ? 'info' : 'neutral'));
+                %>
+                  <div class="ws-monitor-row">
+                    <div class="ws-monitor-person">
+                      <span class="ws-avatar ws-avatar-sm"><%= initials %></span>
+                      <div>
+                        <strong><%= mp.fullName %></strong>
+                        <small><%= mp.roleLabel %><% if (mp.workMode) { %> · <%= mp.workMode %><% } %></small>
+                      </div>
+                    </div>
+                    <span class="ws-badge is-<%= stateTone %>"><%= mp.state %></span>
+                  </div>
+                <% }) %>
+              </div>
+            <% } else { %><p class="ws-empty">No active staff records found.</p><% } %>
+            <p class="ws-help" style="margin:10px 0 0;">Attendance state only. Screen-monitoring telemetry is tracked separately in Live Monitor.</p>
+          </section>
         </div>
-        <div class="ws-table-wrap">
-          <table class="ws-table">
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Outcome</th>
-                <th>IP Address</th>
-                <th>Details</th>
-              </tr>
-            </thead>
-            <tbody>
-              <% if (!recentLogins.length) { %>
-                <tr><td colspan="4" class="ws-empty">No recent sign-in records.</td></tr>
-              <% } %>
-              <% recentLogins.forEach((entry) => { %>
-                <tr>
-                  <td><%= new Date(entry.createdAt).toLocaleString() %></td>
-                  <td>
-                    <span class="ws-badge <%= entry.success ? 'is-success' : 'is-danger' %>">
-                      <%= entry.success ? 'Success' : 'Rejected' %>
-                    </span>
-                  </td>
-                  <td><%= entry.ipAddress || '—' %></td>
-                  <td><%= entry.failureReason || 'Authenticated' %></td>
-                </tr>
+
+        <!-- Second Row: PM Workload (Left) + Approvals Needing Action (Right) -->
+        <div class="ws-grid-2">
+          <section class="ws-panel" aria-label="PM Workload">
+            <div class="ws-panel-head">
+              <div>
+                <h2>PM Workload</h2>
+                <p>Active projects, overdue tasks, and average progress by manager.</p>
+              </div>
+              <a href="<%= wsBasePath %>/admin/projects/workload" class="ws-btn ws-btn-sm ws-btn-secondary">Capacity View</a>
+            </div>
+            <% if (roleData.portfolioAnalytics && roleData.portfolioAnalytics.pmWorkload.length) {
+              const pmList = roleData.portfolioAnalytics.pmWorkload;
+              const maxPm = Math.max(1, ...pmList.map((m) => m.activeProjects));
+            %>
+              <div class="ws-bar-chart" role="img" aria-label="PM Workload chart">
+                <% pmList.forEach((pm) => { const pct = Math.round((pm.activeProjects / maxPm) * 100); %>
+                  <a href="<%= wsBasePath %>/admin/projects?pmId=<%= pm.pmId || 'unassigned' %>" class="ws-bar-row" title="<%= pm.name %>: <%= pm.activeProjects %> active project(s), <%= pm.overdueTasks %> overdue task(s), <%= pm.avgProgress %>% avg progress">
+                    <span class="ws-bar-label"><%= pm.name %> <small class="ws-muted">(<%= pm.overdueTasks %> overdue · <%= pm.avgProgress %>%)</small></span>
+                    <span class="ws-bar-track"><span class="ws-bar-fill" style="width:<%= pct %>%;background:#4f46e5"></span></span>
+                    <span class="ws-bar-val"><%= pm.activeProjects %></span>
+                  </a>
+                <% }) %>
+              </div>
+            <% } else { %><p class="ws-empty">No active projects assigned to Project Managers.</p><% } %>
+          </section>
+
+          <section class="ws-panel" aria-label="Approvals Needing Action">
+            <div class="ws-panel-head">
+              <div>
+                <h2>Approvals Needing Action</h2>
+                <p>Pending onboarding, HR leave, and governance requests.</p>
+              </div>
+              <a href="<%= wsBasePath %>/admin/approvals" class="ws-btn ws-btn-sm ws-btn-secondary">Open Queue</a>
+            </div>
+            <% if (roleData.pendingApprovalsList && roleData.pendingApprovalsList.length) { %>
+              <div class="ws-table-wrap">
+                <table class="ws-table">
+                  <thead><tr><th>Requester</th><th>Type</th><th>Waiting</th><th>Action</th></tr></thead>
+                  <tbody>
+                    <% roleData.pendingApprovalsList.forEach((reqItem) => { %>
+                      <tr>
+                        <td><strong><%= reqItem.title %></strong></td>
+                        <td><span class="ws-badge is-warn"><%= reqItem.type %></span></td>
+                        <td><small class="ws-muted"><%= reqItem.age %></small></td>
+                        <td><a href="<%= wsBasePath %><%= reqItem.href %>" class="ws-btn ws-btn-sm ws-btn-secondary">Review</a></td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } else { %><div class="ws-empty-box">All approvals are up to date.</div><% } %>
+          </section>
+        </div>
+
+        <!-- Bottom Row: Deadlines & Important Audited Activity -->
+        <div class="ws-grid-2">
+          <section class="ws-panel" aria-label="Upcoming Deadlines and Progress">
+            <div class="ws-panel-head">
+              <div>
+                <h2>Upcoming Deadlines &amp; Overdue Tasks</h2>
+                <p>Active project targets and tasks requiring follow-up.</p>
+              </div>
+              <a href="<%= wsBasePath %>/meetings" class="ws-btn ws-btn-sm ws-btn-secondary">Meetings (<%= metrics.upcomingMeetingsCount %>)</a>
+            </div>
+            <div class="ws-grid-2">
+              <div>
+                <h3 style="margin:0 0 8px;font-size:13px;">Upcoming Project Deadlines</h3>
+                <% if (roleData.portfolioAnalytics && roleData.portfolioAnalytics.upcomingDeadlines.length) { %>
+                  <ul class="ws-compact-list">
+                    <% roleData.portfolioAnalytics.upcomingDeadlines.forEach((p) => { %>
+                      <li>
+                        <a href="<%= wsBasePath %>/admin/projects/<%= p.id %>"><strong><%= p.name %></strong></a>
+                        <span>Target <%= p.targetDate %> · <%= p.health %></span>
+                      </li>
+                    <% }) %>
+                  </ul>
+                <% } else { %><p class="ws-empty">No upcoming project target dates set.</p><% } %>
+              </div>
+              <div>
+                <h3 style="margin:0 0 8px;font-size:13px;">Overdue Tasks</h3>
+                <% if (roleData.portfolioAnalytics && roleData.portfolioAnalytics.overdueTasksList.length) { %>
+                  <ul class="ws-compact-list">
+                    <% roleData.portfolioAnalytics.overdueTasksList.forEach((t) => { %>
+                      <li>
+                        <a href="<%= wsBasePath %>/admin/projects/<%= t.projectId %>"><strong><%= t.title %></strong></a>
+                        <span><%= t.projectName %> · Due <%= t.dueDate %> (<%= t.priority %>)</span>
+                      </li>
+                    <% }) %>
+                  </ul>
+                <% } else { %><p class="ws-empty">No overdue tasks across projects.</p><% } %>
+              </div>
+            </div>
+          </section>
+
+          <section class="ws-panel" aria-label="Recent Company Activity">
+            <div class="ws-panel-head">
+              <div>
+                <h2>Recent Company Activity (IST)</h2>
+                <p>Latest audited governance &amp; operational events.</p>
+              </div>
+              <a href="<%= wsBasePath %>/admin/audit-logs" class="ws-btn ws-btn-sm ws-btn-secondary">Full Audit Trail</a>
+            </div>
+            <% if (roleData.recentAuditLogs && roleData.recentAuditLogs.length) { %>
+              <div class="ws-timeline">
+                <% roleData.recentAuditLogs.slice(0, 6).forEach((a) => { %>
+                  <div class="ws-timeline-item">
+                    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                      <strong title="<%= a.action %>"><%= roleData.formatHumanAuditAction ? roleData.formatHumanAuditAction(a.action) : a.action %></strong>
+                      <small class="ws-muted"><%= roleData.formatIstTimestamp ? roleData.formatIstTimestamp(a.createdAt) : new Date(a.createdAt).toLocaleString() %></small>
+                    </div>
+                    <small class="ws-muted"><%= a.actor ? a.actor.fullName : (a.actorName || 'System') %> · <%= a.module || a.targetType || 'System' %> #<%= a.targetId || '—' %></small>
+                  </div>
+                <% }) %>
+              </div>
+            <% } else { %><p class="ws-empty">No recent company activities recorded yet.</p><% } %>
+          </section>
+        </div>
+
+      <!-- ==================== 2. HR DASHBOARD ==================== -->
+      <% } else if (roleKey === 'hr') { %>
+        <section class="ws-hero-band">
+          <div>
+            <h2>HR Management &amp; Workforce Operations Control Center</h2>
+            <p>HR Operations &amp; Recruitment Pipeline &mdash; workforce overview, onboarding approvals, internship lifecycle, mentorship, and attendance operations.</p>
+          </div>
+          <div class="ws-chip-row">
+            <a href="<%= wsBasePath %>/hr/candidates" class="ws-btn ws-btn-sm ws-btn-secondary">Candidates</a>
+            <a href="<%= wsBasePath %>/hr/interns" class="ws-btn ws-btn-sm ws-btn-secondary">Interns &amp; Mentors</a>
+            <a href="<%= wsBasePath %>/hr/leaves" class="ws-btn ws-btn-sm ws-btn-primary">Leave Queue (<%= roleData.pendingLeaves %>)</a>
+          </div>
+        </section>
+
+        <section class="ws-kpi-asymmetric" aria-label="HR overview">
+          <a href="<%= wsBasePath %>/hr/employees" class="ws-stat-card ws-stat-link">
+            <span>Active Workforce <i class="bi bi-people-fill"></i></span>
+            <strong><%= (roleData.activeEmployees || 0) + (roleData.activeInterns || 0) %></strong>
+            <small class="ws-stat-sub"><%= roleData.activeEmployees || 0 %> employees · <%= roleData.activeInterns || 0 %> active interns</small>
+          </a>
+          <a href="<%= wsBasePath %>/hr/candidates" class="ws-stat-card ws-stat-link">
+            <span>Recruitment Pipeline <i class="bi bi-person-lines-fill"></i></span>
+            <strong><%= roleData.totalCandidates %></strong>
+            <small class="ws-stat-sub"><%= roleData.activeCandidates || 0 %> in pipeline · <%= roleData.selectedCandidates %> selected</small>
+          </a>
+          <a href="<%= wsBasePath %>/hr/interns" class="ws-stat-card ws-stat-link <%= (roleData.rejectedInterns + roleData.rejectedEmployees) > 0 ? 'ws-attention-card' : '' %>">
+            <span>Onboarding Queue <i class="bi bi-person-plus"></i></span>
+            <strong><%= (roleData.pendingInterns || 0) + (roleData.pendingEmployees || 0) %></strong>
+            <small class="ws-stat-sub"><%= roleData.pendingInterns %> interns · <%= roleData.pendingEmployees %> employees pending · <%= (roleData.rejectedInterns || 0) + (roleData.rejectedEmployees || 0) %> rejected</small>
+          </a>
+          <a href="<%= wsBasePath %>/hr/leaves" class="ws-stat-card ws-stat-link <%= (roleData.pendingLeaves + (roleData.unresolvedConflicts || 0)) > 0 ? 'ws-attention-card' : '' %>">
+            <span>Leave Queue <i class="bi bi-calendar2-check"></i></span>
+            <strong><%= roleData.pendingLeaves %></strong>
+            <small class="ws-stat-sub"><%= roleData.unresolvedConflicts || 0 %> attendance conflict(s) open</small>
+          </a>
+          <a href="<%= wsBasePath %>/hr/attendance" class="ws-stat-card ws-stat-link">
+            <span>Today's Attendance <i class="bi bi-clock"></i></span>
+            <strong><%= roleData.todayPresent %></strong>
+            <small class="ws-stat-sub"><%= roleData.activeShifts %> active shifts configured</small>
+          </a>
+          <a href="<%= wsBasePath %>/hr/batches" class="ws-stat-card ws-stat-link">
+            <span>Internship &amp; Training Ops <i class="bi bi-mortarboard"></i></span>
+            <strong><%= roleData.activeInterns || 0 %></strong>
+            <small class="ws-stat-sub"><%= (roleData.endingSoonInterns || []).length %> ending soon · <%= roleData.activeBatches %> batches · <%= roleData.activeDomains %> domains</small>
+          </a>
+        </section>
+
+        <div class="ws-grid-2">
+          <section class="ws-panel">
+            <div class="ws-panel-head">
+              <div><h2>Onboarding &amp; Approval Watchlist</h2><p>Pending Super Admin approval and rejected profiles requiring HR resubmission.</p></div>
+              <a href="<%= wsBasePath %>/hr/employees" class="ws-btn ws-btn-sm ws-btn-secondary">Manage Staff</a>
+            </div>
+            <% const hasOnboardingWatch = (roleData.pendingOnboardingInterns && roleData.pendingOnboardingInterns.length) || (roleData.pendingOnboardingEmployees && roleData.pendingOnboardingEmployees.length); %>
+            <% if (hasOnboardingWatch) { %>
+              <div class="ws-table-wrap">
+                <table class="ws-table">
+                  <thead><tr><th>Code</th><th>Person</th><th>Type</th><th>Status</th></tr></thead>
+                  <tbody>
+                    <% (roleData.pendingOnboardingInterns || []).forEach((i) => { %>
+                      <tr>
+                        <td><code><%= i.internCode %></code></td>
+                        <td><strong><%= i.user ? i.user.fullName : '—' %></strong></td>
+                        <td>Intern</td>
+                        <td><span class="ws-badge is-<%= i.approvalStatus === 'rejected' ? 'danger' : 'warn' %>"><%= i.approvalStatus %></span></td>
+                      </tr>
+                    <% }) %>
+                    <% (roleData.pendingOnboardingEmployees || []).forEach((e) => { %>
+                      <tr>
+                        <td><code><%= e.employeeCode %></code></td>
+                        <td><strong><%= e.user ? e.user.fullName : '—' %></strong></td>
+                        <td>Employee</td>
+                        <td><span class="ws-badge is-<%= e.approvalStatus === 'rejected' ? 'danger' : 'warn' %>"><%= e.approvalStatus %></span></td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } else { %><p class="ws-empty">All onboarding records are currently approved.</p><% } %>
+          </section>
+
+          <section class="ws-panel">
+            <div class="ws-panel-head">
+              <div><h2>Recruitment Pipeline Snapshot</h2><p>Stage distribution and recent candidates.</p></div>
+              <a href="<%= wsBasePath %>/hr/candidates" class="ws-btn ws-btn-sm ws-btn-secondary">All Candidates</a>
+            </div>
+            <div class="ws-chip-row" style="margin-bottom:12px;">
+              <% Object.entries(roleData.stageCounts || {}).forEach(([stage, count]) => { %>
+                <span class="ws-chip"><%= stage %>: <strong><%= count %></strong></span>
               <% }) %>
-            </tbody>
-          </table>
+            </div>
+            <% if (roleData.recentCandidates && roleData.recentCandidates.length) { %>
+              <div class="ws-table-wrap">
+                <table class="ws-table">
+                  <thead><tr><th>Candidate</th><th>Dept / Role</th><th>Status</th></tr></thead>
+                  <tbody>
+                    <% roleData.recentCandidates.forEach((c) => { %>
+                      <tr>
+                        <td><strong><%= c.fullName %></strong></td>
+                        <td><%= c.department ? c.department.name : '—' %> · <%= c.appliedRole %></td>
+                        <td><span class="ws-badge is-info"><%= c.status %></span></td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } else { %><p class="ws-empty">No recent candidates recorded.</p><% } %>
+          </section>
+        </div>
+
+        <div class="ws-grid-2">
+          <section class="ws-panel">
+            <div class="ws-panel-head">
+              <div><h2>Internships Ending Soon</h2><p>Active internships ending within 15 days or overdue.</p></div>
+              <a href="<%= wsBasePath %>/hr/interns" class="ws-btn ws-btn-sm ws-btn-secondary">Manage Interns</a>
+            </div>
+            <% if (roleData.endingSoonInterns && roleData.endingSoonInterns.length) { %>
+              <div class="ws-table-wrap">
+                <table class="ws-table">
+                  <thead><tr><th>Intern</th><th>End Date</th><th>Mentor</th></tr></thead>
+                  <tbody>
+                    <% roleData.endingSoonInterns.forEach((i) => { %>
+                      <tr>
+                        <td><strong><%= i.user ? i.user.fullName : i.internCode %></strong><br><small><code><%= i.internCode %></code></small></td>
+                        <td><span class="ws-badge is-warn"><%= i.endDate %></span></td>
+                        <td><%= i.mentor ? i.mentor.fullName : 'Unassigned' %></td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } else { %><p class="ws-empty">No active internships ending within 15 days.</p><% } %>
+          </section>
+
+          <section class="ws-panel">
+            <div class="ws-panel-head">
+              <div><h2>Mentor Assignment &amp; Certificates</h2><p><%= roleData.unassignedMentorInterns || 0 %> active intern(s) unassigned · <%= roleData.certificatesIssuedCount || 0 %> certificate(s) issued.</p></div>
+              <a href="<%= wsBasePath %>/career/certificates" class="ws-btn ws-btn-sm ws-btn-secondary">Certificates</a>
+            </div>
+            <% if (roleData.mentorOverview && roleData.mentorOverview.length) { %>
+              <div class="ws-chip-row" style="margin-bottom:12px;">
+                <% roleData.mentorOverview.forEach((m) => { %>
+                  <span class="ws-chip"><%= m.mentorName %>: <strong><%= m.count %></strong> intern(s)</span>
+                <% }) %>
+              </div>
+            <% } %>
+            <% if (roleData.pendingCertInterns && roleData.pendingCertInterns.length) { %>
+              <div class="ws-table-wrap">
+                <table class="ws-table">
+                  <thead><tr><th>Intern Pending Certificate</th><th>End Date</th><th>Action</th></tr></thead>
+                  <tbody>
+                    <% roleData.pendingCertInterns.forEach((i) => { %>
+                      <tr>
+                        <td><strong><%= i.user ? i.user.fullName : i.internCode %></strong> (<code><%= i.internCode %></code>)</td>
+                        <td><%= i.endDate || 'Open' %></td>
+                        <td><a href="<%= wsBasePath %>/career/certificates" class="ws-btn ws-btn-sm ws-btn-primary">Issue Certificate</a></td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } else { %><p class="ws-empty">No pending certificates requiring HR action.</p><% } %>
+          </section>
+        </div>
+
+        <div class="ws-grid-2">
+          <section class="ws-panel">
+            <div class="ws-panel-head">
+              <div><h2>Leave &amp; Attendance Exceptions</h2><p>Pending staff/intern leaves and open attendance conflicts.</p></div>
+              <a href="<%= wsBasePath %>/hr/leaves" class="ws-btn ws-btn-sm ws-btn-secondary">Open Leave Admin</a>
+            </div>
+            <% if (roleData.pendingLeaveRows && roleData.pendingLeaveRows.length) { %>
+              <div class="ws-table-wrap">
+                <table class="ws-table">
+                  <thead><tr><th>Applicant</th><th>Dates</th><th>Type</th></tr></thead>
+                  <tbody>
+                    <% roleData.pendingLeaveRows.forEach((l) => { %>
+                      <tr>
+                        <td><strong><%= l.user ? l.user.fullName : 'Staff' %></strong></td>
+                        <td><%= l.startDate %> &rarr; <%= l.endDate %></td>
+                        <td><span class="ws-badge is-warn"><%= l.leaveType %></span></td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } else { %><p class="ws-empty">No pending leave approvals.</p><% } %>
+          </section>
+
+          <section class="ws-panel">
+            <div class="ws-panel-head">
+              <div><h2>Recent HR Activities &amp; Notifications</h2><p>Latest HR audit events and inbox alerts.</p></div>
+              <a href="<%= wsBasePath %>/notifications" class="ws-btn ws-btn-sm ws-btn-secondary">Inbox</a>
+            </div>
+            <ul class="ws-activity-list">
+              <% if ((!roleData.recentHrAudits || !roleData.recentHrAudits.length) && (!roleData.hrNotifications || !roleData.hrNotifications.length)) { %>
+                <li class="ws-empty">No recent HR activity recorded.</li>
+              <% } %>
+              <% (roleData.hrNotifications || []).forEach((n) => { %>
+                <li><strong>[Alert] <%= n.title %></strong><span><%= n.message %></span></li>
+              <% }) %>
+              <% (roleData.recentHrAudits || []).forEach((a) => { %>
+                <li><strong><%= a.actionLabel %></strong><span><%= a.actorName %> · <%= a.timeLabel %></span></li>
+              <% }) %>
+            </ul>
+          </section>
+        </div>
+
+      <!-- ==================== 3. PROJECT MANAGER DASHBOARD ==================== -->
+      <% } else if (roleKey === 'project_manager') { %>
+        <section class="ws-hero-band">
+          <div>
+            <h2>Project Delivery &amp; Team Operations</h2>
+            <p>Manage assigned projects, teams, Team Leads, authoritative task assignments, deliverables, and RAID items.</p>
+          </div>
+          <div class="ws-chip-row">
+            <a href="<%= wsBasePath %>/work/messages" class="ws-btn ws-btn-sm ws-btn-secondary">Project Messages</a>
+            <a href="<%= wsBasePath %>/work/tasks" class="ws-btn ws-btn-sm ws-btn-secondary">Task Operations (<%= roleData.pendingReviews %> review)</a>
+            <a href="<%= wsBasePath %>/projects" class="ws-btn ws-btn-sm ws-btn-primary">My Projects (<%= roleData.assignedProjects.length %>)</a>
+          </div>
+        </section>
+
+        <section class="ws-kpi-asymmetric" aria-label="Project Manager overview">
+          <a href="<%= wsBasePath %>/projects" class="ws-stat-card ws-stat-link">
+            <span>Assigned Projects</span>
+            <strong><%= roleData.assignedProjects.length %></strong>
+            <small class="ws-stat-sub"><%= roleData.openRaidCount %> open RAID · <%= roleData.pendingScopeCount %> pending scope req</small>
+          </a>
+          <a href="<%= wsBasePath %>/work/tasks" class="ws-stat-card ws-stat-link <%= (roleData.overdueTasks + roleData.blockedTasks) > 0 ? 'ws-attention-card' : '' %>">
+            <span>Tasks Needing Action</span>
+            <strong><%= roleData.overdueTasks + roleData.blockedTasks + roleData.unassignedTasks %></strong>
+            <small class="ws-stat-sub"><%= roleData.overdueTasks %> overdue · <%= roleData.blockedTasks %> blocked · <%= roleData.unassignedTasks %> unassigned</small>
+          </a>
+          <a href="<%= wsBasePath %>/work/deliverables" class="ws-stat-card ws-stat-link">
+            <span>Deliverable Reviews</span>
+            <strong><%= roleData.pendingDeliverablesCount + roleData.pendingReviews %></strong>
+            <small class="ws-stat-sub"><%= roleData.pendingDeliverablesCount %> deliverables · <%= roleData.pendingReviews %> tasks under review</small>
+          </a>
+          <a href="<%= wsBasePath %>/work/availability" class="ws-stat-card ws-stat-link">
+            <span>Team Availability</span>
+            <strong><%= roleData.memberWorkload.length %></strong>
+            <small class="ws-stat-sub"><%= roleData.approvedTeamLeaves.length %> approved upcoming leave(s)</small>
+          </a>
+        </section>
+
+        <div class="ws-grid-asymmetric">
+          <section class="ws-panel">
+            <div class="ws-panel-head">
+              <div><h2>Managed Projects &amp; Leave Impact</h2><p>Lifecycle, health, and task completion tracked separately.</p></div>
+              <div class="ws-chip-row">
+                <a href="<%= wsBasePath %>/hr/leaves" class="ws-btn ws-btn-sm ws-btn-secondary">Leave Impact &amp; Reassign</a>
+                <a href="<%= wsBasePath %>/meetings" class="ws-btn ws-btn-sm ws-btn-secondary">Meetings</a>
+              </div>
+            </div>
+            <% if (roleData.projectCards && roleData.projectCards.length) { %>
+              <div class="ws-table-wrap">
+                <table class="ws-table">
+                  <thead><tr><th>Project</th><th>Client</th><th>Lifecycle</th><th>Health</th><th>Task Progress</th><th>Deadline</th></tr></thead>
+                  <tbody>
+                    <% roleData.projectCards.forEach((card) => { const p = card.project; %>
+                      <tr>
+                        <td><a href="<%= wsBasePath %>/projects/<%= p.id %>"><code><%= p.projectCode %></code> <strong><%= p.name %></strong></a></td>
+                        <td><%= p.client ? p.client.companyName : 'Internal' %></td>
+                        <td><span class="ws-badge is-neutral"><%= p.status %></span></td>
+                        <td><span class="ws-badge is-<%= ['On Track','Completed'].includes(card.health) ? 'success' : (card.health === 'Delayed' ? 'danger' : 'warn') %>"><%= card.health %></span></td>
+                        <td><%= card.progressLabel %></td>
+                        <td><%= p.targetDate || '—' %></td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } else { %><p class="ws-empty">No projects assigned to you yet.</p><% } %>
+          </section>
+
+          <section class="ws-panel">
+            <div class="ws-panel-head">
+              <div><h2>Needs Your Attention</h2><p>Priority blockers, overdue critical tasks, and pending reviews.</p></div>
+            </div>
+            <% if (roleData.attentionQueue && roleData.attentionQueue.length) { %>
+              <ul class="ws-compact-list">
+                <% roleData.attentionQueue.forEach((item) => { %>
+                  <li>
+                    <a href="<%= wsBasePath %><%= item.href %>"><strong><%= item.title %></strong></a>
+                    <span><span class="ws-badge is-warn"><%= item.kind %></span> · <%= item.owner %> · Due <%= item.deadline %></span>
+                  </li>
+                <% }) %>
+              </ul>
+            <% } else { %><div class="ws-empty-box">No critical blockers or overdue items right now.</div><% } %>
+          </section>
+        </div>
+
+        <div class="ws-grid-2">
+          <section class="ws-panel">
+            <div class="ws-panel-head"><div><h2>Team Lead Execution View</h2><p>Operational progress across appointed Project Teams.</p></div></div>
+            <% if (roleData.teamLeadExecution && roleData.teamLeadExecution.length) { %>
+              <div class="ws-table-wrap">
+                <table class="ws-table">
+                  <thead><tr><th>Team</th><th>Primary Team Lead</th><th>Members</th><th>Lead Own (Done/Total)</th><th>Team Tasks (Done/Total)</th><th>Overdue / Blocked</th></tr></thead>
+                  <tbody>
+                    <% roleData.teamLeadExecution.forEach((t) => { %>
+                      <tr>
+                        <td><a href="<%= wsBasePath %>/projects/<%= t.projectId %>"><strong><%= t.teamName %></strong></a><br><small class="ws-muted"><%= t.projectCode %></small></td>
+                        <td><%= t.teamLeadName %></td>
+                        <td><%= t.teamSize %></td>
+                        <td><%= t.leadOwnTotal ? `${t.leadOwnDone}/${t.leadOwnTotal}` : '0/0' %></td>
+                        <td><%= t.assignedTasks ? `${t.completedTasks}/${t.assignedTasks}` : 'No tasks' %></td>
+                        <td><%= t.overdueTasks %> / <%= t.blockedTasks %></td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } else { %><p class="ws-empty">No project teams created yet. Open a project to create teams and appoint Team Leads.</p><% } %>
+          </section>
+
+          <section class="ws-panel">
+            <div class="ws-panel-head"><div><h2>Team Workload &amp; Approved Availability</h2><p>Task counts and attendance/leave availability (reasons private).</p></div></div>
+            <% if (roleData.memberWorkload && roleData.memberWorkload.length) { %>
+              <div class="ws-table-wrap">
+                <table class="ws-table">
+                  <thead><tr><th>Member</th><th>Open / Done / Overdue</th><th>Availability Today</th></tr></thead>
+                  <tbody>
+                    <% roleData.memberWorkload.forEach((m) => { %>
+                      <tr>
+                        <td><strong><%= m.user.fullName %></strong></td>
+                        <td><%= m.openTasks %> / <%= m.completedTasks %> / <%= m.overdueTasks %></td>
+                        <td><small><%= m.attendanceStatus %></small></td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } else { %><p class="ws-empty">No assigned project members yet.</p><% } %>
+          </section>
+        </div>
+
+      <!-- ==================== 5. INTERN DASHBOARD ==================== -->
+      <% } else if (roleKey === 'intern') { %>
+        <%
+          const tp = roleData.taskProgress || { hasWork: false, percent: 0, label: 'Not Started', completedTasks: 0, totalTasks: 0, inProgressTasks: 0, pendingTasks: 0, revisionTasks: 0, overdueTasks: 0 };
+          const tb = roleData.taskBoard || { todo: [], inProgress: [], underReview: [], revisionRequired: [], completed: [] };
+          const att = myDay.todayAttendance;
+          const shift = myDay.currentShift;
+          const todayDisplay = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+        %>
+
+        <div class="ws-intern-shell">
+          <div class="ws-intern-main-col">
+            <!-- Welcome Panel -->
+            <section class="ws-intern-welcome" aria-label="Welcome Panel">
+              <div>
+                <span class="ws-intern-eyebrow"><%= todayDisplay %> · <%= roleData.internProfile ? roleData.internProfile.internCode : 'Internship Workspace' %></span>
+                <h2>Welcome back, <%= wsUser.fullName %></h2>
+                <p>
+                  You have <strong><%= myDay.tasks.length %></strong> active task(s) in your queue
+                  <% if (tp.revisionTasks > 0) { %>
+                    &mdash; <span class="ws-intern-warn-text"><%= tp.revisionTasks %> task(s) need revision</span>
+                  <% } else if (tp.overdueTasks > 0) { %>
+                    &mdash; <span class="ws-intern-warn-text"><%= tp.overdueTasks %> overdue task(s) need attention</span>
+                  <% } else { %>
+                    &mdash; keep your PRs, daily updates, and learning milestones on track.
+                  <% } %>
+                </p>
+              </div>
+              <div class="ws-chip-row">
+                <a href="<%= wsBasePath %>/work/tasks" class="ws-btn ws-btn-sm ws-btn-primary">Open My Tasks</a>
+                <a href="<%= wsBasePath %>/learning" class="ws-btn ws-btn-sm ws-btn-secondary">Learning Hub</a>
+              </div>
+            </section>
+
+            <!-- Task Board -->
+            <section class="ws-intern-card" aria-label="Task Board">
+              <div class="ws-panel-head">
+                <div>
+                  <h2>Task Board</h2>
+                  <p>Live tasks assigned to you across authorized projects.</p>
+                </div>
+                <a href="<%= wsBasePath %>/work/tasks" class="ws-btn ws-btn-sm ws-btn-secondary">Full Board</a>
+              </div>
+              <div class="ws-intern-board">
+                <% const lanes = [
+                  { key: 'todo', label: 'To Do', items: tb.todo, tone: 'slate' },
+                  { key: 'inProgress', label: 'In Progress', items: tb.inProgress, tone: 'cyan' },
+                  { key: 'underReview', label: 'Under Review', items: tb.underReview, tone: 'gold' },
+                  { key: 'revisionRequired', label: 'Revision Required', items: tb.revisionRequired, tone: 'orange' },
+                  { key: 'completed', label: 'Completed', items: tb.completed, tone: 'teal' },
+                ]; %>
+                <% lanes.forEach((lane) => { %>
+                  <div class="ws-intern-lane is-<%= lane.tone %>">
+                    <div class="ws-intern-lane-head">
+                      <span><%= lane.label %></span>
+                      <strong><%= lane.items.length %></strong>
+                    </div>
+                    <div class="ws-intern-lane-body">
+                      <% if (!lane.items.length) { %>
+                        <p class="ws-intern-lane-empty">No tasks</p>
+                      <% } else { %>
+                        <% lane.items.forEach((t) => { %>
+                          <a href="<%= wsBasePath %>/work/tasks/<%= t.id %>" class="ws-intern-task-card">
+                            <span class="ws-intern-task-code"><%= t.taskCode %></span>
+                            <strong><%= t.title %></strong>
+                            <small><%= t.project ? t.project.name : 'Project' %> · <%= t.priority %></small>
+                            <% if (t.dueDate) { %><small class="ws-intern-due">Due: <%= t.dueDate %></small><% } %>
+                          </a>
+                        <% }) %>
+                      <% } %>
+                    </div>
+                  </div>
+                <% }) %>
+              </div>
+            </section>
+
+            <!-- Internship Summary Card -->
+            <% if (roleData.internProfile) {
+              const remDays = roleData.internProfile.endDate
+                ? Math.max(0, Math.ceil((new Date(roleData.internProfile.endDate) - new Date(myDay.today)) / 86400000))
+                : null;
+            %>
+              <section class="ws-intern-card" id="internship-summary" aria-label="Internship Summary">
+                <div class="ws-panel-head">
+                  <div>
+                    <h2>Internship Summary</h2>
+                    <p>Quick snapshot of your active internship.</p>
+                  </div>
+                  <div class="ws-chip-row">
+                    <span class="ws-badge is-info"><%= roleData.internProfile.completionStatus %></span>
+                    <a href="<%= wsBasePath %>/internship/details" class="ws-btn ws-btn-sm ws-btn-secondary">View Full Details</a>
+                  </div>
+                </div>
+                <div class="ws-kv-grid">
+                  <div><span>Intern ID</span><strong><%= roleData.internProfile.internCode %></strong></div>
+                  <div><span>Internship Domain</span><strong><%= roleData.internProfile.domain ? roleData.internProfile.domain.name : '—' %></strong></div>
+                  <div><span>Batch</span><strong><%= roleData.internProfile.batch ? `${roleData.internProfile.batch.name} (${roleData.internProfile.batch.batchCode})` : '—' %></strong></div>
+                  <div><span>Internship Status</span><strong><%= roleData.internProfile.completionStatus %></strong></div>
+                  <div><span>Internship Period</span><strong><%= roleData.internProfile.joiningDate %> &rarr; <%= roleData.internProfile.endDate || 'Open' %></strong></div>
+                  <div><span>Remaining Days</span><strong><%= remDays !== null ? `${remDays} day(s)` : 'Open' %></strong></div>
+                </div>
+              </section>
+            <% } %>
+          </div>
+
+          <aside class="ws-intern-side-col">
+            <!-- Attendance Card -->
+            <section class="ws-intern-card ws-intern-pastel-cyan" aria-label="Attendance Card">
+              <div class="ws-panel-head">
+                <div>
+                  <h2>Attendance</h2>
+                  <p>Shift: <strong><%= shift ? `${shift.name} (${shift.startTime}–${shift.endTime})` : 'Standard Shift' %></strong></p>
+                </div>
+                <span class="ws-badge <%= att && att.checkInAt ? 'is-success' : 'is-info' %>">
+                  <%= att ? (att.checkOutAt ? 'Checked Out' : (att.checkInAt ? att.status : 'Not Checked In')) : 'Not Checked In' %>
+                </span>
+              </div>
+              <div class="ws-intern-att-meta">
+                <div><span>Check In</span><strong><%= att && att.checkInAt ? new Date(att.checkInAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '—' %></strong></div>
+                <div><span>Working Hours</span><strong><%= att && att.workedMinutes ? `${(att.workedMinutes / 60).toFixed(1)} hrs` : '0.0 hrs' %></strong></div>
+              </div>
+              <div class="ws-chip-row" style="margin-top:12px;">
+                <% if (!att || !att.checkInAt) { %>
+                  <form method="post" action="<%= wsBasePath %>/hr/attendance/check-in">
+                    <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                    <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Check In</button>
+                  </form>
+                <% } else if (!att.checkOutAt) { %>
+                  <form method="post" action="<%= wsBasePath %>/hr/attendance/check-out">
+                    <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                    <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Check Out</button>
+                  </form>
+                <% } %>
+                <a href="<%= wsBasePath %>/hr/attendance" class="ws-btn ws-btn-sm ws-btn-secondary">Attendance Log</a>
+              </div>
+            </section>
+
+            <!-- My Progress (Automatic Task-Based) -->
+            <section class="ws-intern-card ws-intern-pastel-gold" aria-label="My Progress">
+              <div class="ws-panel-head">
+                <div>
+                  <h2>My Progress</h2>
+                  <p>Calculated automatically from assigned tasks.</p>
+                </div>
+                <strong class="ws-intern-progress-pct"><%= tp.hasWork ? `${tp.percent}%` : '—' %></strong>
+              </div>
+              <% if (tp.hasWork) { %>
+                <div class="ws-intern-progress-bar" role="progressbar" aria-valuenow="<%= tp.percent %>" aria-valuemin="0" aria-valuemax="100">
+                  <span style="width:<%= tp.percent %>%;"></span>
+                </div>
+                <div class="ws-intern-progress-grid">
+                  <div><span>Completed</span><strong><%= tp.completedTasks %></strong></div>
+                  <div><span>In Progress</span><strong><%= tp.inProgressTasks %></strong></div>
+                  <div><span>Pending</span><strong><%= tp.pendingTasks %></strong></div>
+                  <div><span>Revision Req.</span><strong><%= tp.revisionTasks %></strong></div>
+                  <div><span>Overdue</span><strong><%= tp.overdueTasks %></strong></div>
+                  <div><span>Total Eligible</span><strong><%= tp.totalTasks %></strong></div>
+                </div>
+              <% } else { %>
+                <p class="ws-empty">No eligible tasks assigned yet. Progress updates automatically once tasks are assigned.</p>
+              <% } %>
+            </section>
+
+            <!-- Upcoming Meetings -->
+            <section class="ws-intern-card" aria-label="Upcoming Meetings">
+              <div class="ws-panel-head">
+                <div><h2>Upcoming Meetings</h2></div>
+                <a href="<%= wsBasePath %>/meetings" class="ws-btn ws-btn-sm ws-btn-secondary">All</a>
+              </div>
+              <% if (myDay.upcomingMeetings && myDay.upcomingMeetings.length) { %>
+                <div class="ws-intern-list">
+                  <% myDay.upcomingMeetings.forEach((m) => { const mt = m.meeting; if (!mt) return; const mins = mt.scheduledEnd ? Math.max(15, Math.round((new Date(mt.scheduledEnd) - new Date(mt.scheduledStart)) / 60000)) : 30; const pNames = roleData.participantsByMeeting ? (roleData.participantsByMeeting.get(mt.id) || []) : []; %>
+                    <a href="<%= wsBasePath %>/meetings/<%= mt.id %>" class="ws-intern-list-item">
+                      <strong><%= mt.title %></strong>
+                      <small><%= new Date(mt.scheduledStart).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) %> · <%= mins %> min</small>
+                      <small><%= mt.meetingLink ? 'Online Link' : (mt.location || mt.locationType || 'Workspace') %> · <%= pNames.length %> participant(s)</small>
+                    </a>
+                  <% }) %>
+                </div>
+              <% } else { %>
+                <p class="ws-empty">No upcoming meetings scheduled.</p>
+              <% } %>
+            </section>
+
+            <!-- Recent Notifications -->
+            <section class="ws-intern-card" aria-label="Recent Notifications">
+              <div class="ws-panel-head">
+                <div><h2>Notifications</h2></div>
+                <a href="<%= wsBasePath %>/notifications" class="ws-btn ws-btn-sm ws-btn-secondary">Inbox</a>
+              </div>
+              <% if (roleData.recentNotifications && roleData.recentNotifications.length) { %>
+                <div class="ws-intern-list">
+                  <% roleData.recentNotifications.forEach((n) => { const nHref = (n.linkPath && n.linkPath.startsWith('/work/my-team') && (!wsLedTeams || !wsLedTeams.length)) ? '/notifications' : (n.linkPath || '/notifications'); %>
+                    <a href="<%= wsBasePath %><%= nHref %>" class="ws-intern-list-item <%= !n.isRead ? 'is-unread' : '' %>">
+                      <strong><%= n.title %></strong>
+                      <small><%= n.message %></small>
+                    </a>
+                  <% }) %>
+                </div>
+              <% } else { %>
+                <p class="ws-empty">No recent notifications.</p>
+              <% } %>
+            </section>
+          </aside>
+        </div>
+
+      <!-- ==================== 7. EMPLOYEE DASHBOARD ==================== -->
+      <% } else { %>
+        <%
+          const etp = roleData.taskProgress || { hasWork: false, percent: 0, label: 'Not Started', completedTasks: 0, totalTasks: 0, inProgressTasks: 0, pendingTasks: 0, revisionTasks: 0, overdueTasks: 0 };
+          const etb = roleData.taskBoard || { todo: [], inProgress: [], underReview: [], revisionRequired: [], completed: [] };
+          const eAtt = myDay.todayAttendance;
+          const eShift = myDay.currentShift;
+          const empTodayDisplay = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+        %>
+
+        <div class="ws-intern-shell">
+          <div class="ws-intern-main-col">
+            <!-- Welcome Panel -->
+            <section class="ws-intern-welcome" aria-label="Employee Welcome Panel">
+              <div>
+                <span class="ws-intern-eyebrow"><%= empTodayDisplay %> · My Day &mdash; <%= myDay.today %> · <%= roleData.employeeProfile ? roleData.employeeProfile.employeeCode : 'Employee Workspace' %></span>
+                <h2>Welcome back, <%= wsUser.fullName %></h2>
+                <p>
+                  You have <strong><%= myDay.tasks.length %></strong> active task(s) assigned today
+                  <% if (etp.revisionTasks > 0) { %>
+                    &mdash; <span class="ws-intern-warn-text"><%= etp.revisionTasks %> task(s) need revision</span>
+                  <% } else if (etp.overdueTasks > 0) { %>
+                    &mdash; <span class="ws-intern-warn-text"><%= etp.overdueTasks %> overdue task(s) need attention</span>
+                  <% } else { %>
+                    &mdash; review your board, submit deliverables, and log your daily updates.
+                  <% } %>
+                </p>
+              </div>
+              <div class="ws-chip-row">
+                <a href="<%= wsBasePath %>/work/tasks" class="ws-btn ws-btn-sm ws-btn-primary">Open My Tasks</a>
+                <a href="<%= wsBasePath %>/work/reports" class="ws-btn ws-btn-sm ws-btn-secondary">Daily Reports</a>
+              </div>
+            </section>
+
+            <!-- Task Board -->
+            <section class="ws-intern-card" aria-label="Task Board">
+              <div class="ws-panel-head">
+                <div>
+                  <h2>Task Board</h2>
+                  <p>Live tasks assigned to you across authorized projects.</p>
+                </div>
+                <a href="<%= wsBasePath %>/work/tasks" class="ws-btn ws-btn-sm ws-btn-secondary">Full Board</a>
+              </div>
+              <div class="ws-intern-board">
+                <% const empLanes = [
+                  { key: 'todo', label: 'To Do', items: etb.todo, tone: 'slate' },
+                  { key: 'inProgress', label: 'In Progress', items: etb.inProgress, tone: 'cyan' },
+                  { key: 'underReview', label: 'Under Review', items: etb.underReview, tone: 'gold' },
+                  { key: 'revisionRequired', label: 'Revision Required', items: etb.revisionRequired, tone: 'orange' },
+                  { key: 'completed', label: 'Completed', items: etb.completed, tone: 'teal' },
+                ]; %>
+                <% empLanes.forEach((lane) => { %>
+                  <div class="ws-intern-lane is-<%= lane.tone %>">
+                    <div class="ws-intern-lane-head">
+                      <span><%= lane.label %></span>
+                      <strong><%= lane.items.length %></strong>
+                    </div>
+                    <div class="ws-intern-lane-body">
+                      <% if (!lane.items.length) { %>
+                        <p class="ws-intern-lane-empty">No tasks</p>
+                      <% } else { %>
+                        <% lane.items.forEach((t) => { %>
+                          <a href="<%= wsBasePath %>/work/tasks/<%= t.id %>" class="ws-intern-task-card">
+                            <span class="ws-intern-task-code"><%= t.taskCode %></span>
+                            <strong><%= t.title %></strong>
+                            <small><%= t.project ? t.project.name : 'Project' %> · <%= t.priority %></small>
+                            <% if (t.dueDate) { %><small class="ws-intern-due">Due: <%= t.dueDate %></small><% } %>
+                          </a>
+                        <% }) %>
+                      <% } %>
+                    </div>
+                  </div>
+                <% }) %>
+              </div>
+            </section>
+
+            <!-- My Projects Summary -->
+            <section class="ws-intern-card" aria-label="My Projects Summary">
+              <div class="ws-panel-head">
+                <div>
+                  <h2>My Projects Summary</h2>
+                  <p>Authorized active projects assigned to you.</p>
+                </div>
+                <a href="<%= wsBasePath %>/projects" class="ws-btn ws-btn-sm ws-btn-secondary">My Projects</a>
+              </div>
+              <div class="ws-kv-grid" style="margin-bottom:12px;">
+                <div><span>Employee ID</span><strong><%= roleData.employeeProfile ? roleData.employeeProfile.employeeCode : '—' %></strong></div>
+                <div><span>Department</span><strong><%= roleData.employeeProfile && roleData.employeeProfile.department ? roleData.employeeProfile.department.name : '—' %></strong></div>
+                <div><span>Designation</span><strong><%= roleData.employeeProfile ? roleData.employeeProfile.designation : '—' %></strong></div>
+                <div><span>Reporting Manager</span><strong><%= roleData.employeeProfile && roleData.employeeProfile.reportingManager ? roleData.employeeProfile.reportingManager.fullName : '—' %></strong></div>
+                <div><span>Active Projects</span><strong><%= roleData.myProjectsCount || 0 %></strong></div>
+                <div><span>My Documents</span><strong><%= roleData.myDocs || 0 %></strong></div>
+              </div>
+              <% if (roleData.assignedProjectsList && roleData.assignedProjectsList.length) { %>
+                <div class="ws-intern-list">
+                  <% roleData.assignedProjectsList.forEach((ap) => { %>
+                    <a href="<%= wsBasePath %>/projects/<%= ap.id %>" class="ws-intern-list-item">
+                      <strong><%= ap.projectCode %> · <%= ap.name %></strong>
+                      <small>Status: <%= ap.status %><%= ap.targetDate ? ` · Target: ${ap.targetDate}` : '' %></small>
+                    </a>
+                  <% }) %>
+                </div>
+              <% } else { %>
+                <p class="ws-empty">No active projects assigned yet.</p>
+              <% } %>
+            </section>
+          </div>
+
+          <aside class="ws-intern-side-col">
+            <!-- Attendance Card -->
+            <section class="ws-intern-card ws-intern-pastel-cyan" aria-label="Attendance Card">
+              <div class="ws-panel-head">
+                <div>
+                  <h2>Attendance</h2>
+                  <p>Shift: <strong><%= eShift ? `${eShift.name} (${eShift.startTime}–${eShift.endTime})` : 'Standard Shift' %></strong></p>
+                </div>
+                <span class="ws-badge <%= eAtt && eAtt.checkInAt ? 'is-success' : 'is-info' %>">
+                  <%= eAtt ? (eAtt.checkOutAt ? 'Checked Out' : (eAtt.checkInAt ? eAtt.status : 'Not Checked In')) : 'Not Checked In' %>
+                </span>
+              </div>
+              <div class="ws-intern-att-meta">
+                <div><span>Check In</span><strong><%= eAtt && eAtt.checkInAt ? new Date(eAtt.checkInAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '—' %></strong></div>
+                <div><span>Check Out</span><strong><%= eAtt && eAtt.checkOutAt ? new Date(eAtt.checkOutAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '—' %></strong></div>
+                <div style="grid-column:1 / -1;"><span>Working Hours</span><strong><%= eAtt && eAtt.workedMinutes ? `${(eAtt.workedMinutes / 60).toFixed(1)} hrs` : '0.0 hrs' %></strong></div>
+              </div>
+              <div class="ws-chip-row" style="margin-top:12px;">
+                <% if (!eAtt || !eAtt.checkInAt) { %>
+                  <form method="post" action="<%= wsBasePath %>/hr/attendance/check-in">
+                    <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                    <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Check In</button>
+                  </form>
+                <% } else if (!eAtt.checkOutAt) { %>
+                  <form method="post" action="<%= wsBasePath %>/hr/attendance/check-out">
+                    <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                    <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Check Out</button>
+                  </form>
+                <% } %>
+                <a href="<%= wsBasePath %>/hr/attendance" class="ws-btn ws-btn-sm ws-btn-secondary">Attendance Log</a>
+              </div>
+            </section>
+
+            <!-- My Progress (Automatic Task-Based) -->
+            <section class="ws-intern-card ws-intern-pastel-gold" aria-label="My Progress">
+              <div class="ws-panel-head">
+                <div>
+                  <h2>My Progress</h2>
+                  <p>Calculated automatically from assigned tasks.</p>
+                </div>
+                <strong class="ws-intern-progress-pct"><%= etp.hasWork ? `${etp.percent}%` : '—' %></strong>
+              </div>
+              <% if (etp.hasWork) { %>
+                <div class="ws-intern-progress-bar" role="progressbar" aria-valuenow="<%= etp.percent %>" aria-valuemin="0" aria-valuemax="100">
+                  <span style="width:<%= etp.percent %>%;"></span>
+                </div>
+                <div class="ws-intern-progress-grid">
+                  <div><span>Completed</span><strong><%= etp.completedTasks %></strong></div>
+                  <div><span>In Progress</span><strong><%= etp.inProgressTasks %></strong></div>
+                  <div><span>Pending</span><strong><%= etp.pendingTasks %></strong></div>
+                  <div><span>Revision Req.</span><strong><%= etp.revisionTasks %></strong></div>
+                  <div><span>Overdue</span><strong><%= etp.overdueTasks %></strong></div>
+                  <div><span>Total Eligible</span><strong><%= etp.totalTasks %></strong></div>
+                </div>
+              <% } else { %>
+                <p class="ws-empty">No eligible tasks assigned yet. Progress updates automatically once tasks are assigned.</p>
+              <% } %>
+            </section>
+
+            <!-- Upcoming Meetings -->
+            <section class="ws-intern-card" aria-label="Upcoming Meetings">
+              <div class="ws-panel-head">
+                <div><h2>Upcoming Meetings</h2></div>
+                <a href="<%= wsBasePath %>/meetings" class="ws-btn ws-btn-sm ws-btn-secondary">All</a>
+              </div>
+              <% if (myDay.upcomingMeetings && myDay.upcomingMeetings.length) { %>
+                <div class="ws-intern-list">
+                  <% myDay.upcomingMeetings.forEach((m) => { const mt = m.meeting; if (!mt) return; const mins = mt.scheduledEnd ? Math.max(15, Math.round((new Date(mt.scheduledEnd) - new Date(mt.scheduledStart)) / 60000)) : 30; const pNames = roleData.participantsByMeeting ? (roleData.participantsByMeeting.get(mt.id) || []) : []; %>
+                    <a href="<%= wsBasePath %>/meetings/<%= mt.id %>" class="ws-intern-list-item">
+                      <strong><%= mt.title %></strong>
+                      <small><%= new Date(mt.scheduledStart).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) %> · <%= mins %> min</small>
+                      <small><%= mt.meetingLink ? 'Online Link' : (mt.location || mt.locationType || 'Workspace') %> · <%= pNames.length %> participant(s)</small>
+                    </a>
+                  <% }) %>
+                </div>
+              <% } else { %>
+                <p class="ws-empty">No upcoming meetings scheduled.</p>
+              <% } %>
+            </section>
+
+            <!-- Recent Notifications -->
+            <section class="ws-intern-card" aria-label="Recent Notifications">
+              <div class="ws-panel-head">
+                <div><h2>Notifications (<%= myDay.unreadNotificationCount ?? 0 %> unread)</h2></div>
+                <a href="<%= wsBasePath %>/notifications" class="ws-btn ws-btn-sm ws-btn-secondary">Inbox</a>
+              </div>
+              <% if (roleData.recentNotifications && roleData.recentNotifications.length) { %>
+                <div class="ws-intern-list">
+                  <% roleData.recentNotifications.forEach((n) => { const nHref = (n.linkPath && n.linkPath.startsWith('/work/my-team') && (!wsLedTeams || !wsLedTeams.length)) ? '/notifications' : (n.linkPath || '/notifications'); %>
+                    <a href="<%= wsBasePath %><%= nHref %>" class="ws-intern-list-item <%= !n.isRead ? 'is-unread' : '' %>">
+                      <strong><%= n.title %></strong>
+                      <small><%= n.message %></small>
+                    </a>
+                  <% }) %>
+                </div>
+              <% } else { %>
+                <p class="ws-empty">No recent notifications.</p>
+              <% } %>
+            </section>
+          </aside>
+        </div>
+      <% } %>
+
+      <% if (roleKey !== 'super_admin' && typeof wsLedTeams !== 'undefined' && wsLedTeams.length) { %>
+        <section class="ws-panel" aria-label="My Team — Leadership Responsibilities">
+          <div class="ws-panel-head">
+            <div>
+              <h2>My Team &mdash; Active Team Lead Appointments (<%= wsLedTeams.length %>)</h2>
+              <p>Project teams where you currently hold an active Primary Team Lead appointment.</p>
+            </div>
+            <a href="<%= wsBasePath %>/work/my-team" class="ws-btn ws-btn-sm ws-btn-primary">Open Team Operations</a>
+          </div>
+          <div class="ws-chip-row">
+            <% wsLedTeams.forEach((lt) => { %>
+              <a href="<%= wsBasePath %>/work/my-team?teamId=<%= lt.id %>" class="ws-chip"><%= lt.name %></a>
+            <% }) %>
+          </div>
+        </section>
+      <% } %>
+
+      <!-- ==================== UNIVERSAL MY DAY WORKSPACE (HR & PM ROLES) ==================== -->
+      <% if (roleKey !== 'super_admin' && roleKey !== 'intern' && roleKey !== 'employee') { %>
+      <section class="ws-panel" aria-label="Universal My Day">
+        <div class="ws-panel-head">
+          <div>
+            <h2>My Day &mdash; <%= myDay.today %></h2>
+            <p><%= roleKey === 'project_manager' ? 'Personal Attendance, Daily Plan, My Own Tasks, PM Action Items, and Today’s EOD.' : 'Today\'s check-in, shift schedule, prioritized tasks, and upcoming meetings.' %></p>
+          </div>
+        </div>
+        <div class="ws-kv-grid" style="margin-bottom:14px;">
+          <div>
+            <span><%= roleKey === 'project_manager' ? 'Personal Attendance' : 'Today\'s Attendance' %></span>
+            <strong><%= myDay.todayAttendance ? `${myDay.todayAttendance.status} (${myDay.todayAttendance.mode})` : 'Not Checked In' %></strong>
+          </div>
+          <div>
+            <span>Effective Shift</span>
+            <strong><%= myDay.currentShift ? `${myDay.currentShift.name} (${myDay.currentShift.startTime}–${myDay.currentShift.endTime})` : 'Unassigned' %></strong>
+          </div>
+          <div>
+            <span>Today's EOD</span>
+            <strong><%= myDay.todayReport ? 'Submitted' : 'Pending' %></strong>
+          </div>
+          <div>
+            <span><%= roleKey === 'project_manager' ? 'PM Action Items' : 'Unread Notifications' %></span>
+            <strong>
+              <% if (roleKey === 'project_manager' && typeof pmOps !== 'undefined' && pmOps) { %>
+                <a href="<%= wsBasePath %>/work/tasks"><%= pmOps.pendingReviews.length %> review(s)</a> ·
+                <a href="<%= wsBasePath %>/notifications"><%= myDay.unreadNotificationCount ?? myDay.unreadNotifications.length %> unread</a>
+              <% } else { %>
+                <a href="<%= wsBasePath %>/notifications"><%= myDay.unreadNotificationCount ?? myDay.unreadNotifications.length %> unread</a>
+              <% } %>
+            </strong>
+          </div>
+        </div>
+        <div class="ws-chip-row" style="margin-bottom:16px;">
+          <% if (!myDay.todayAttendance || !myDay.todayAttendance.checkInAt) { %>
+            <form method="post" action="<%= wsBasePath %>/hr/attendance/check-in" class="ws-inline-form">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <select name="mode"><option value="Office">Office</option><option value="Work From Home">Work From Home</option><option value="Hybrid">Hybrid</option></select>
+              <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Check In Now</button>
+            </form>
+          <% } %>
+          <a href="<%= wsBasePath %>/work/tasks" class="ws-btn ws-btn-sm ws-btn-secondary"><%= roleKey === 'project_manager' ? 'My Own Tasks' : 'My Tasks' %> (<%= myDay.tasks.length %>)</a>
+          <a href="<%= wsBasePath %>/work/reports" class="ws-btn ws-btn-sm ws-btn-secondary"><%= roleKey === 'project_manager' ? 'Daily Plan & Today’s EOD' : 'Submit Daily Plan / EOD' %></a>
+          <a href="<%= wsBasePath %>/meetings" class="ws-btn ws-btn-sm ws-btn-secondary">Meetings (<%= myDay.upcomingMeetings.length %>)</a>
+        </div>
+
+        <div class="ws-grid-2">
+          <div>
+            <h3 style="margin:0 0 8px;font-size:14px;"><%= roleKey === 'project_manager' ? 'My Own Tasks' : 'Priority Tasks' %></h3>
+            <% if (myDay.tasks.length) { %>
+              <ul class="ws-compact-list">
+                <% myDay.tasks.forEach((t) => { %>
+                  <li>
+                    <a href="<%= wsBasePath %>/work/tasks/<%= t.id %>"><code><%= t.taskCode %></code> <strong><%= t.title %></strong></a>
+                    <span><%= t.status %><%= t.dueDate ? ` · Due ${t.dueDate}` : '' %></span>
+                  </li>
+                <% }) %>
+              </ul>
+            <% } else { %><p class="ws-empty">No open tasks assigned.</p><% } %>
+          </div>
+          <div>
+            <h3 style="margin:0 0 8px;font-size:14px;">Upcoming Meetings</h3>
+            <% if (myDay.upcomingMeetings.length) { %>
+              <ul class="ws-compact-list">
+                <% myDay.upcomingMeetings.forEach((m) => { %>
+                  <li>
+                    <a href="<%= wsBasePath %>/meetings/<%= m.meeting.id %>"><strong><%= m.meeting.title %></strong></a>
+                    <span><%= new Date(m.meeting.scheduledStart).toLocaleString() %> · RSVP: <%= m.rsvpStatus %></span>
+                  </li>
+                <% }) %>
+              </ul>
+            <% } else { %><p class="ws-empty">No upcoming meetings.</p><% } %>
+          </div>
         </div>
       </section>
+      <% } %>
     </div>
   </div>
 </div>

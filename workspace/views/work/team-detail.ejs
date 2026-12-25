@@ -1,0 +1,66 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Team • <%= team.teamCode %></span>
+        <h1><%= team.name %></h1>
+      </div>
+      <a href="<%= wsBasePath %>/work/teams" class="ws-btn ws-btn-secondary">All Teams</a>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-stat-grid">
+        <article class="ws-stat-card"><span>Project Manager</span><strong><%= team.projectManager ? team.projectManager.fullName : '—' %></strong></article>
+        <article class="ws-stat-card"><span>Team Lead</span><strong><%= team.teamLead ? team.teamLead.fullName : '—' %></strong></article>
+        <article class="ws-stat-card"><span>Members</span><strong><%= team.teamMemberships.length %> / <%= team.capacity %></strong></article>
+      </section>
+
+      <% if (canEditTeam) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Add Team Member</h2></div>
+          <form method="post" action="<%= wsBasePath %>/work/teams/<%= team.id %>/members" class="ws-filter-bar">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <select name="userId" required>
+              <option value="">Select user...</option>
+              <% allUsers.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %> (@<%= u.username %>)</option><% }) %>
+            </select>
+            <select name="memberRole">
+              <option value="intern">Intern</option>
+              <option value="member">Developer / Member</option>
+              <option value="mentor">Mentor</option>
+              <option value="team_lead">Team Lead</option>
+            </select>
+            <button type="submit" class="ws-btn ws-btn-primary">Add Member</button>
+          </form>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Team Roster</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Role in Team</th></tr></thead>
+            <tbody>
+              <% if (!team.teamMemberships.length) { %><tr><td colspan="4" class="ws-empty">No members added yet.</td></tr><% } %>
+              <% team.teamMemberships.forEach((m) => { %>
+                <tr>
+                  <td><strong><%= m.user ? m.user.fullName : '—' %></strong></td>
+                  <td>@<%= m.user ? m.user.username : '' %></td>
+                  <td><%= m.user ? m.user.email : '' %></td>
+                  <td><span class="ws-badge is-info"><%= m.memberRole %></span></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

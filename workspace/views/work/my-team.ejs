@@ -1,0 +1,174 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'My Team — Visibility & Communication', breadcrumb: 'My Workspace / My Team' }) %>
+
+    <div class="ws-content">
+      <% if (typeof notice !== 'undefined' && notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (typeof error !== 'undefined' && error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-hero-band">
+        <div>
+          <h2>My Team (<%= ledTeams.length %> Appointed Team<%= ledTeams.length === 1 ? '' : 's' %>)</h2>
+          <p>Read-only visibility into your appointed team's tasks, automatic progress, current Sprint, and Daily Scrum updates. Task review, revisions, and final approval remain with the Project Manager.</p>
+        </div>
+        <div class="ws-chip-row">
+          <a href="<%= wsBasePath %>/work/messages" class="ws-btn ws-btn-sm ws-btn-primary"><i class="bi bi-chat-dots"></i> Team Messages</a>
+          <a href="<%= wsBasePath %>/work/scrum" class="ws-btn ws-btn-sm ws-btn-secondary">Daily Scrum</a>
+          <a href="<%= wsBasePath %>/work/sprints" class="ws-btn ws-btn-sm ws-btn-secondary">Sprints</a>
+          <a href="<%= wsBasePath %>/work/tasks" class="ws-btn ws-btn-sm ws-btn-ghost">My Tasks</a>
+        </div>
+      </section>
+
+      <% if (ledTeams.length > 1) { %>
+        <section class="ws-panel">
+          <div class="ws-chip-row">
+            <a href="<%= wsBasePath %>/work/my-team" class="ws-btn ws-btn-sm <%= !selectedTeamId ? 'ws-btn-primary' : 'ws-btn-secondary' %>">All Appointed Teams (<%= ledTeams.length %>)</a>
+            <% ledTeams.forEach((t) => { %>
+              <a href="<%= wsBasePath %>/work/my-team?teamId=<%= t.id %>" class="ws-btn ws-btn-sm <%= selectedTeamId === t.id ? 'ws-btn-primary' : 'ws-btn-secondary' %>"><%= t.project ? t.project.projectCode : '' %> — <%= t.name %></a>
+            <% }) %>
+          </div>
+        </section>
+      <% } %>
+
+      <% const tt = typeof teamTracking !== 'undefined' && teamTracking ? teamTracking : { totalTasks: teamTasks.length, completedTasks: 0, percent: 0 }; %>
+      <section class="ws-stat-grid">
+        <article class="ws-stat-card"><span>Appointed Teams</span><strong><%= activeTeams.length %></strong></article>
+        <article class="ws-stat-card"><span>Team Progress (Auto)</span><strong><%= tt.totalTasks ? `${tt.percent}%` : '0%' %></strong><small class="ws-stat-sub"><%= tt.completedTasks %>/<%= tt.totalTasks %> completed</small></article>
+        <article class="ws-stat-card"><span>Team Member Tasks</span><strong><%= teamMemberTasks.length %></strong></article>
+        <article class="ws-stat-card"><span>Blocked / Overdue</span><strong><%= blockedTeamTasks.length %> / <%= overdueTeamTasks.length %></strong></article>
+      </section>
+
+      <div class="ws-grid-2">
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Current Sprints (Read-Only)</h2><p>Active and planned sprints associated with your appointed team's project(s).</p></div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Sprint</th><th>Project</th><th>Dates</th><th>Status</th></tr></thead>
+              <tbody>
+                <% if (typeof activeSprints === 'undefined' || !activeSprints.length) { %><tr><td colspan="4" class="ws-empty">No active or planned sprints.</td></tr><% } %>
+                <% (typeof activeSprints !== 'undefined' ? activeSprints : []).forEach((s) => { %>
+                  <tr>
+                    <td><code><%= s.sprintCode %></code> <strong><%= s.name %></strong><% if (s.goal) { %><br><small class="ws-muted"><%= s.goal %></small><% } %></td>
+                    <td><%= s.project ? s.project.projectCode : '—' %></td>
+                    <td><small><%= s.startDate || '—' %> → <%= s.endDate || '—' %></small></td>
+                    <td><span class="ws-chip"><%= s.status %></span></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Blocked &amp; Overdue Tasks</h2><p>Escalate blockers to the Project Manager via Project Messages.</p></div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Task</th><th>Assignee</th><th>Due</th><th>State</th></tr></thead>
+              <tbody>
+                <% const alertTasks = Array.from(new Map([...blockedTeamTasks, ...overdueTeamTasks].map((t) => [t.id, t])).values()); %>
+                <% if (!alertTasks.length) { %><tr><td colspan="4" class="ws-empty">No blocked or overdue tasks.</td></tr><% } %>
+                <% alertTasks.forEach((tk) => { %>
+                  <tr>
+                    <td><code><%= tk.taskCode %></code> <strong><%= tk.title %></strong></td>
+                    <td><%= tk.assignee ? tk.assignee.fullName : '—' %></td>
+                    <td><%= tk.dueDate || '—' %></td>
+                    <td><span class="ws-badge is-warn"><%= tk.status === 'Blocked' ? 'Blocked' : 'Overdue' %></span></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Team Member Tasks (Read-Only Visibility)</h2><p>Track task status and due dates across your appointed team. Formal review, revisions, and approval are performed by the Project Manager.</p></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Code</th><th>Task</th><th>Project</th><th>Assignee</th><th>Priority</th><th>Due Date</th><th>Status</th><th>View</th></tr></thead>
+            <tbody>
+              <% if (!teamMemberTasks.length) { %><tr><td colspan="8" class="ws-empty">No member tasks in the selected team(s).</td></tr><% } %>
+              <% teamMemberTasks.forEach((tk) => { %>
+                <tr>
+                  <td><code><%= tk.taskCode %></code></td>
+                  <td><strong><%= tk.title %></strong></td>
+                  <td><%= tk.project ? tk.project.projectCode : '—' %></td>
+                  <td><%= tk.assignee ? tk.assignee.fullName : 'Unassigned' %></td>
+                  <td><%= tk.priority %></td>
+                  <td><%= tk.dueDate || '—' %></td>
+                  <td><span class="ws-chip"><%= tk.status %></span></td>
+                  <td><a href="<%= wsBasePath %>/work/tasks/<%= tk.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">View</a></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>My Own Tasks in Appointed Teams (<%= myAssignedInTeams.length %>)</h2><p>Tasks personally assigned to you follow standard Employee workflow permissions (PM remains your independent reviewer).</p></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Code</th><th>Task</th><th>Project</th><th>Priority</th><th>Due Date</th><th>Status</th><th>Open</th></tr></thead>
+            <tbody>
+              <% if (!myAssignedInTeams.length) { %><tr><td colspan="7" class="ws-empty">No tasks personally assigned to you in these teams.</td></tr><% } %>
+              <% myAssignedInTeams.forEach((tk) => { %>
+                <tr>
+                  <td><code><%= tk.taskCode %></code></td>
+                  <td><strong><%= tk.title %></strong></td>
+                  <td><%= tk.project ? `${tk.project.projectCode} — ${tk.project.name}` : '—' %></td>
+                  <td><%= tk.priority %></td>
+                  <td><%= tk.dueDate || '—' %></td>
+                  <td><span class="ws-chip"><%= tk.status %></span></td>
+                  <td><a href="<%= wsBasePath %>/work/tasks/<%= tk.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">Open</a></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="ws-grid-2">
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Team Members &amp; Today's Availability (<%= today %>)</h2></div>
+          <% activeTeams.forEach((t) => { %>
+            <div class="ws-analytics-card" style="margin-bottom:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <strong><%= t.name %></strong>
+                <a href="<%= wsBasePath %>/projects/<%= t.projectId %>" class="ws-chip"><%= t.project ? t.project.projectCode : 'Project' %></a>
+              </div>
+              <ul class="ws-compact-list">
+                <% (t.teamMemberships || []).forEach((m) => { if (!m.user) return; const att = attMap.get(Number(m.user.id)); %>
+                  <li>
+                    <strong><%= m.user.fullName %></strong>
+                    <span><%= att ? `${att.status} (${att.mode})` : 'Not Checked In' %></span>
+                  </li>
+                <% }) %>
+                <% if (!(t.teamMemberships || []).length) { %><li><span class="ws-empty">No members assigned yet.</span></li><% } %>
+              </ul>
+            </div>
+          <% }) %>
+        </section>
+
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Team Activity</h2></div>
+          <ul class="ws-compact-list">
+            <% if (!(recentTeamComments || []).length) { %><li><span class="ws-empty">No recent team comments or activity.</span></li><% } %>
+            <% (recentTeamComments || []).forEach((c) => { %>
+              <li>
+                <div>
+                  <strong><%= c.author ? c.author.fullName : 'Member' %></strong> on <code><%= c.getDataValue ? c.getDataValue('taskCode') : '' %></code>
+                  <div class="ws-muted" style="font-size:12px;"><%= c.body %></div>
+                </div>
+                <small class="ws-muted"><%= new Date(c.createdAt).toLocaleDateString() %></small>
+              </li>
+            <% }) %>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

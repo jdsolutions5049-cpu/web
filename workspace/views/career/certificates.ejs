@@ -1,0 +1,115 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Completion</span>
+        <h1>Internship Certificates</h1>
+      </div>
+      <a href="<%= wsBasePath %>/verify" class="ws-btn ws-btn-secondary">Public Verify Page</a>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% if (canIssue) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head">
+            <h2>Generate &amp; Issue Internship Certificate</h2>
+            <p>Canonical Intern details are loaded automatically. HR discretion applies with no mandatory evaluation or attendance blockers.</p>
+          </div>
+          <form method="post" action="<%= wsBasePath %>/career/certificates" class="ws-form-grid" id="certIssueForm">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field">
+              <span>Intern *</span>
+              <select name="internId" id="certInternSelect" required>
+                <option value="">Select intern...</option>
+                <% interns.forEach((i) => { const dName = i.domain ? i.domain.name : 'Software & Technology'; const pTitle = i.positionTitle || (i.designationRef ? i.designationRef.name : 'Intern'); %>
+                  <option
+                    value="<%= i.id %>"
+                    data-domain="<%= dName %>"
+                    data-position="<%= pTitle %>"
+                    data-start="<%= i.joiningDate || '' %>"
+                    data-end="<%= i.endDate || '' %>"
+                  ><%= i.internCode %> — <%= i.user ? i.user.fullName : '' %></option>
+                <% }) %>
+              </select>
+            </label>
+            <label class="ws-field"><span>Domain (Canonical)</span><input type="text" id="certDomainPreview" readonly placeholder="Auto-filled from Intern"></label>
+            <label class="ws-field"><span>Position (Canonical)</span><input type="text" id="certPositionPreview" readonly placeholder="Auto-filled from Intern"></label>
+            <label class="ws-field"><span>Start Date</span><input type="text" id="certStartPreview" readonly placeholder="YYYY-MM-DD"></label>
+            <label class="ws-field"><span>End Date</span><input type="text" id="certEndPreview" readonly placeholder="YYYY-MM-DD (or today)"></label>
+            <label class="ws-field"><span>Signatory Name</span><input type="text" name="signatoryName" id="certSigName" value="Jay Deshmukh"></label>
+            <label class="ws-field"><span>Signatory Designation</span><input type="text" name="signatoryTitle" id="certSigTitle" value="Director"></label>
+            <div class="ws-form-actions" style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="ws-btn ws-btn-secondary" id="certPreviewBtn">Preview Certificate</button>
+              <button type="submit" class="ws-btn ws-btn-primary">Issue Certificate</button>
+            </div>
+          </form>
+          <script>
+            (function () {
+              const sel = document.getElementById('certInternSelect');
+              const dom = document.getElementById('certDomainPreview');
+              const pos = document.getElementById('certPositionPreview');
+              const st = document.getElementById('certStartPreview');
+              const en = document.getElementById('certEndPreview');
+              const prevBtn = document.getElementById('certPreviewBtn');
+              const sync = () => {
+                const opt = sel && sel.options[sel.selectedIndex];
+                if (!opt || !opt.value) {
+                  dom.value = ''; pos.value = ''; st.value = ''; en.value = '';
+                  return;
+                }
+                dom.value = opt.dataset.domain || '';
+                pos.value = opt.dataset.position || '';
+                st.value = opt.dataset.start || '';
+                en.value = opt.dataset.end || 'Today (on issue)';
+              };
+              if (sel) sel.addEventListener('change', sync);
+              if (prevBtn) {
+                prevBtn.addEventListener('click', () => {
+                  if (!sel || !sel.value) { alert('Please select an intern first.'); return; }
+                  const sigName = encodeURIComponent(document.getElementById('certSigName')?.value || 'Jay Deshmukh');
+                  const sigTitle = encodeURIComponent(document.getElementById('certSigTitle')?.value || 'Director');
+                  window.location.href = '<%= wsBasePath %>/career/certificates/preview?internId=' + encodeURIComponent(sel.value) + '&signatoryName=' + sigName + '&signatoryTitle=' + sigTitle;
+                });
+              }
+            })();
+          </script>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Issued Certificates</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Certificate #</th><th>Verification ID</th><th>Intern</th><th>Domain &amp; Position</th><th>Issue Date</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>
+              <% if (!certificates.length) { %><tr><td colspan="7" class="ws-empty">No certificates issued yet.</td></tr><% } %>
+              <% certificates.forEach((c) => { %>
+                <tr>
+                  <td><code><%= c.certificateNumber %></code></td>
+                  <td><code><%= c.verificationCode %></code></td>
+                  <td><strong><%= c.internName %></strong></td>
+                  <td><%= c.domainName %><br><small><%= c.positionTitle || 'Intern' %></small></td>
+                  <td><%= c.issueDate %></td>
+                  <td><span class="ws-badge is-<%= c.status === 'Issued' ? 'success' : 'danger' %>"><%= c.status %></span></td>
+                  <td>
+                    <div class="ws-inline-actions" style="gap:6px;">
+                      <a href="<%= wsBasePath %>/career/certificates/<%= c.id %>/view" class="ws-btn ws-btn-sm ws-btn-secondary">Preview</a>
+                      <a href="<%= wsBasePath %>/career/certificates/<%= c.id %>/pdf" class="ws-btn ws-btn-sm ws-btn-primary">Download PDF</a>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

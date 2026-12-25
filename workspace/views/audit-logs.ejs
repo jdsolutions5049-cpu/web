@@ -2,45 +2,52 @@
 <div class="ws-layout">
   <%- include('partials/sidebar') %>
   <div class="ws-main">
-    <header class="ws-topbar">
-      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation">
-        <i class="bi bi-list"></i>
-      </button>
-      <div>
-        <span class="ws-eyebrow">Security</span>
-        <h1>Audit Logs &amp; Sign-In History</h1>
-      </div>
-    </header>
+    <%- include('partials/topbar', { pageTitle: 'Audit Logs & Sign-In History', breadcrumb: 'Governance / Audit Trail' }) %>
     <div class="ws-content">
+      <section class="ws-hero-band">
+        <div>
+          <h2>Enterprise Audit Trail</h2>
+          <p>Append-only, read-only governance, security, and operational event log in Asia/Kolkata (IST).</p>
+        </div>
+        <span class="ws-badge is-neutral"><i class="bi bi-lock"></i> Read-Only Immutable Log</span>
+      </section>
+
       <section class="ws-panel">
         <div class="ws-panel-head">
           <div>
-            <h2>Audit Trail</h2>
-            <p>Super Admin only: recent security and governance actions.</p>
+            <h2>Global Audit Trail (Asia/Kolkata IST)</h2>
+            <p>Filter by module or action code. Hover an action to inspect the canonical audit code.</p>
           </div>
+          <form method="get" action="<%= wsBasePath %>/admin/audit-logs" class="ws-inline-form">
+            <input type="text" name="module" value="<%= typeof moduleFilter !== 'undefined' ? moduleFilter : '' %>" placeholder="Module (e.g. smtp, projects)">
+            <input type="text" name="action" value="<%= typeof actionFilter !== 'undefined' ? actionFilter : '' %>" placeholder="Action...">
+            <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Filter</button>
+          </form>
         </div>
         <div class="ws-table-wrap">
           <table class="ws-table">
             <thead>
               <tr>
-                <th>Time</th>
+                <th>Time (IST)</th>
                 <th>Action</th>
+                <th>Module</th>
                 <th>Actor</th>
                 <th>Target</th>
-                <th>IP</th>
+                <th>Correlation</th>
               </tr>
             </thead>
             <tbody>
               <% if (!logs.length) { %>
-                <tr><td colspan="5" class="ws-empty">No audit events recorded yet.</td></tr>
+                <tr><td colspan="6" class="ws-empty">No audit events recorded yet.</td></tr>
               <% } %>
               <% logs.forEach((log) => { %>
                 <tr>
-                  <td><%= new Date(log.createdAt).toLocaleString() %></td>
+                  <td><%= typeof formatIstTimestamp !== 'undefined' ? formatIstTimestamp(log.createdAt) : new Date(log.createdAt).toLocaleString() %></td>
                   <td><code><%= log.action %></code></td>
-                  <td><%= log.actor ? `@${log.actor.username}` : 'System' %></td>
+                  <td><%= log.module || log.targetType || '—' %></td>
+                  <td><%= log.actor ? `@${log.actor.username}` : (log.actorName || 'System') %></td>
                   <td><%= log.targetType ? `${log.targetType}:${log.targetId || ''}` : '—' %></td>
-                  <td><%= log.ipAddress || '—' %></td>
+                  <td><code><%= log.correlationId || log.ipAddress || '—' %></code></td>
                 </tr>
               <% }) %>
             </tbody>

@@ -1,0 +1,164 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'Approval & Decision Center', breadcrumb: 'Governance / Approvals & Decisions' }) %>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% const totalPendingQueue = pendingInterns.length + pendingEmployees.length + (typeof pendingHrLeaves !== 'undefined' ? pendingHrLeaves.length : 0) + (typeof pendingRequests !== 'undefined' ? pendingRequests.length : 0) + (typeof pendingPmTaskReviews !== 'undefined' ? pendingPmTaskReviews.length : 0); %>
+      <section class="ws-hero-band">
+        <div>
+          <h2>Approval Queue</h2>
+          <p>Dedicated operational decision queue for onboarding activations, HR leave requests, and governance approvals.</p>
+        </div>
+        <span class="ws-badge is-<%= totalPendingQueue > 0 ? 'warn' : 'success' %>"><%= totalPendingQueue %> awaiting action</span>
+      </section>
+
+      <section class="ws-kpi-asymmetric" aria-label="Approval Queue Summary">
+        <article class="ws-stat-card <%= pendingInterns.length > 0 ? 'ws-attention-card' : '' %>"><span>Intern Onboarding</span><strong><%= pendingInterns.length %></strong><small class="ws-stat-sub">Awaiting Super Admin activation</small></article>
+        <article class="ws-stat-card <%= pendingEmployees.length > 0 ? 'ws-attention-card' : '' %>"><span>Employee Onboarding</span><strong><%= pendingEmployees.length %></strong><small class="ws-stat-sub">Awaiting Super Admin activation</small></article>
+        <article class="ws-stat-card"><span>HR Leave Requests</span><strong><%= typeof pendingHrLeaves !== 'undefined' ? pendingHrLeaves.length : 0 %></strong><small class="ws-stat-sub">Routed to Super Admin</small></article>
+        <article class="ws-stat-card"><span>Governance Requests</span><strong><%= typeof pendingRequests !== 'undefined' ? pendingRequests.length : 0 %></strong><small class="ws-stat-sub">PM explanations &amp; scope changes</small></article>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Pending Intern Approvals (<%= pendingInterns.length %>)</h2>
+          <p>Intern accounts remain pending until Super Admin approves activation.</p>
+        </div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Intern ID</th><th>Name &amp; Email</th><th>Domain / Batch / Mentor</th><th>Joining Date</th><th>Decision</th></tr></thead>
+            <tbody>
+              <% if (!pendingInterns.length) { %><tr><td colspan="5" class="ws-empty">No pending intern approvals.</td></tr><% } %>
+              <% pendingInterns.forEach((i) => { %>
+                <tr>
+                  <td><code><%= i.internCode %></code></td>
+                  <td><strong><%= i.user ? i.user.fullName : '—' %></strong><br><small><%= i.user ? i.user.email : '' %></small></td>
+                  <td><%= i.domain ? i.domain.name : '—' %> • <%= i.batch ? i.batch.batchCode : 'No batch' %><br><small>Mentor: <%= i.mentor ? i.mentor.fullName : 'Unassigned' %></small></td>
+                  <td><%= i.joiningDate %></td>
+                  <td>
+                    <div class="ws-inline-actions">
+                      <form method="post" action="<%= wsBasePath %>/admin/approvals/intern/<%= i.id %>/approve">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Approve &amp; Activate</button>
+                      </form>
+                      <form method="post" action="<%= wsBasePath %>/admin/approvals/intern/<%= i.id %>/reject" class="ws-inline-form">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <input type="text" name="rejectionReason" required placeholder="Rejection reason" style="width:150px;">
+                        <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Reject</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Pending Employee Approvals (<%= pendingEmployees.length %>)</h2>
+          <p>Every new employee requires Super Admin approval before account activation.</p>
+        </div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Employee ID</th><th>Name &amp; Roles</th><th>Department / Designation</th><th>Joining Date</th><th>Decision</th></tr></thead>
+            <tbody>
+              <% if (!pendingEmployees.length) { %><tr><td colspan="5" class="ws-empty">No pending employee approvals.</td></tr><% } %>
+              <% pendingEmployees.forEach((e) => { %>
+                <tr>
+                  <td><code><%= e.employeeCode %></code></td>
+                  <td>
+                    <strong><%= e.user ? e.user.fullName : '—' %></strong><br>
+                    <small><%= e.user ? e.user.email : '' %></small><br>
+                    <small>Roles: <%= e.user && e.user.roles ? e.user.roles.map(r => r.name).join(', ') : 'Employee' %></small>
+                  </td>
+                  <td><%= e.designation %><br><small><%= e.department ? e.department.name : (e.departmentName || '—') %></small></td>
+                  <td><%= e.joiningDate %></td>
+                  <td>
+                    <div class="ws-inline-actions">
+                      <form method="post" action="<%= wsBasePath %>/admin/approvals/employee/<%= e.id %>/approve">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Approve &amp; Activate</button>
+                      </form>
+                      <form method="post" action="<%= wsBasePath %>/admin/approvals/employee/<%= e.id %>/reject" class="ws-inline-form">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <input type="text" name="rejectionReason" required placeholder="Rejection reason" style="width:150px;">
+                        <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Reject</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Scope, Commitment, Spending &amp; Access Decisions</h2><p>Supports Approve, Reject, Direct Edit &amp; Approve, and Edit &amp; Send Back for Correction.</p></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Type</th><th>Title &amp; Details</th><th>Requester</th><th>Status</th><th>Decision Actions</th></tr></thead>
+            <tbody>
+              <% if (typeof approvalRequests !== 'undefined' && approvalRequests.length) { %>
+                <% approvalRequests.forEach((ar) => { %>
+                  <tr>
+                    <td><code><%= ar.requestType %></code></td>
+                    <td><strong><%= ar.title %></strong><br><small><%= ar.description %></small></td>
+                    <td><%= ar.requester ? ar.requester.fullName : '—' %></td>
+                    <td><span class="ws-chip"><%= ar.status %></span></td>
+                    <td>
+                      <form method="post" action="<%= wsBasePath %>/admin/approvals/requests/<%= ar.id %>/decide" class="ws-form-grid">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <input type="text" name="editedTitle" value="<%= ar.title %>" placeholder="Edit title">
+                        <input type="text" name="reason" placeholder="Reason / remarks">
+                        <div class="ws-inline-form">
+                          <button type="submit" name="action" value="approve" class="ws-btn ws-btn-sm ws-btn-primary">Approve</button>
+                          <button type="submit" name="action" value="direct_edit_approve" class="ws-btn ws-btn-sm ws-btn-primary">Direct Edit &amp; Approve</button>
+                          <button type="submit" name="action" value="send_back" class="ws-btn ws-btn-sm ws-btn-secondary">Edit &amp; Send Back</button>
+                          <button type="submit" name="action" value="reject" class="ws-btn ws-btn-sm ws-btn-secondary">Reject</button>
+                        </div>
+                      </form>
+                    </td>
+                  </tr>
+                <% }) %>
+              <% } else { %><tr><td colspan="5" class="ws-empty">No scope/spending/access decision requests pending.</td></tr><% } %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Pending PM Task Reviews (<%= typeof pendingPmTaskReviews !== 'undefined' ? pendingPmTaskReviews.length : 0 %>)</h2>
+          <p>Execution tasks assigned to Project Managers that have been submitted for independent Super Admin review.</p>
+        </div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Task</th><th>Project</th><th>PM Assignee</th><th>Priority / Due</th><th>Review</th></tr></thead>
+            <tbody>
+              <% if (typeof pendingPmTaskReviews !== 'undefined' && pendingPmTaskReviews.length) { %>
+                <% pendingPmTaskReviews.forEach((pt) => { %>
+                  <tr>
+                    <td><code><%= pt.taskCode %></code> <strong><%= pt.title %></strong></td>
+                    <td><%= pt.project ? `${pt.project.projectCode} — ${pt.project.name}` : '—' %></td>
+                    <td><%= pt.assignee ? pt.assignee.fullName : '—' %></td>
+                    <td><%= pt.priority %> · <%= pt.dueDate || 'TBD' %></td>
+                    <td><a href="<%= wsBasePath %>/work/tasks/<%= pt.id %>" class="ws-btn ws-btn-sm ws-btn-primary">Review Submission</a></td>
+                  </tr>
+                <% }) %>
+              <% } else { %><tr><td colspan="5" class="ws-empty">No Project Manager tasks awaiting Super Admin review.</td></tr><% } %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

@@ -1,0 +1,50 @@
+<header class="ws-topbar">
+  <div class="ws-topbar-left">
+    <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <div>
+      <span class="ws-eyebrow"><%= typeof breadcrumb !== 'undefined' && breadcrumb ? breadcrumb : 'JD WorkSpace' %></span>
+      <h1><%= typeof pageTitle !== 'undefined' && pageTitle ? pageTitle : title %></h1>
+    </div>
+  </div>
+
+  <div class="ws-topbar-right">
+    <% if (wsUser.roles.includes('super_admin')) { %>
+      <form method="get" action="<%= wsBasePath %>/admin/search" class="ws-global-search" role="search">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" name="q" placeholder="Search ID, name, email..." aria-label="Global search">
+      </form>
+      <div class="ws-quick-create">
+        <button type="button" class="ws-btn ws-btn-sm ws-btn-primary" id="wsQuickCreateBtn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Quick Create
+        </button>
+        <div class="ws-quick-menu" id="wsQuickCreateMenu" hidden>
+          <a href="<%= wsBasePath %>/admin/projects"><i class="bi bi-kanban"></i> Create Project</a>
+          <a href="<%= wsBasePath %>/admin/users"><i class="bi bi-person-plus"></i> Add HR / Assign Role</a>
+          <a href="<%= wsBasePath %>/admin/notifications"><i class="bi bi-megaphone"></i> Send Notification</a>
+          <a href="<%= wsBasePath %>/admin/approvals"><i class="bi bi-check2-circle"></i> Approval Center</a>
+        </div>
+      </div>
+    <% } else { %>
+      <form method="get" action="<%= wsBasePath %>/search" class="ws-global-search" role="search">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" name="q" placeholder="Search tasks, projects, learning..." aria-label="Workspace search">
+      </form>
+    <% } %>
+
+    <a href="<%= wsBasePath %>/notifications" class="ws-bell-link" aria-label="Notifications Inbox">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      <% if (typeof wsUnreadNotifications !== 'undefined' && wsUnreadNotifications > 0) { %>
+        <span class="ws-bell-count"><%= wsUnreadNotifications %></span>
+      <% } %>
+    </a>
+
+    <% const topInitials = String(wsUser.fullName || 'JD').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join(''); %>
+    <a href="<%= wsBasePath %>/profile" class="ws-user-chip" title="Profile &amp; Security">
+      <span class="ws-avatar ws-avatar-xs"><%= topInitials %></span>
+      <span><strong><%= wsUser.fullName %></strong> <small><%= wsUser.primaryRoleName %></small></span>
+    </a>
+  </div>
+</header>

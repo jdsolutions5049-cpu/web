@@ -1,0 +1,108 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Management Intelligence</span>
+        <h1>Reports &amp; Organization Analytics</h1>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2><%= (typeof isGlobalAnalytics === 'undefined' || isGlobalAnalytics) ? 'Filter Analytics' : 'Filter Project Analytics' %></h2></div>
+        <form method="get" action="<%= wsBasePath %>/analytics" class="ws-form-grid">
+          <label class="ws-field"><span>Start Date</span><input type="date" name="startDate" value="<%= filters.startDate %>"></label>
+          <label class="ws-field"><span>End Date</span><input type="date" name="endDate" value="<%= filters.endDate %>"></label>
+          <% if (typeof isGlobalAnalytics === 'undefined' || isGlobalAnalytics) { %>
+            <label class="ws-field">
+              <span>Department</span>
+              <select name="departmentId">
+                <option value="">All Departments</option>
+                <% departments.forEach((d) => { %><option value="<%= d.id %>" <%= filters.departmentId === d.id ? 'selected' : '' %>><%= d.name %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Batch</span>
+              <select name="batchId">
+                <option value="">All Batches</option>
+                <% batches.forEach((b) => { %><option value="<%= b.id %>" <%= filters.batchId === b.id ? 'selected' : '' %>><%= b.batchCode %> — <%= b.name %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Domain</span>
+              <select name="domainId">
+                <option value="">All Domains</option>
+                <% domains.forEach((dm) => { %><option value="<%= dm.id %>" <%= filters.domainId === dm.id ? 'selected' : '' %>><%= dm.name %></option><% }) %>
+              </select>
+            </label>
+          <% } %>
+          <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Apply Filters</button></div>
+        </form>
+      </section>
+
+      <section class="ws-stat-grid">
+        <% if (typeof isGlobalAnalytics === 'undefined' || isGlobalAnalytics) { %>
+          <article class="ws-stat-card"><span>Interns</span><strong><%= stats.totalInterns %></strong></article>
+          <article class="ws-stat-card"><span>Employees</span><strong><%= stats.totalEmployees %></strong></article>
+          <article class="ws-stat-card"><span>Active Batches</span><strong><%= stats.activeBatches %></strong></article>
+          <article class="ws-stat-card"><span>Departments</span><strong><%= stats.totalDepartments %></strong></article>
+        <% } %>
+        <article class="ws-stat-card"><span>Projects (Done)</span><strong><%= stats.totalProjects %> (<%= stats.completedProjects %>)</strong></article>
+        <article class="ws-stat-card"><span>Pending Reviews</span><strong><%= stats.pendingReviews %></strong></article>
+        <article class="ws-stat-card"><span>Overdue Tasks</span><strong><%= stats.overdueTasks %></strong></article>
+        <% if (typeof isGlobalAnalytics === 'undefined' || isGlobalAnalytics) { %>
+          <article class="ws-stat-card"><span>Avg Eval Score</span><strong><%= stats.avgEvaluationScore %>%</strong></article>
+          <article class="ws-stat-card"><span>Certificates Issued</span><strong><%= stats.certificatesIssued %></strong></article>
+          <article class="ws-stat-card"><span>PPO Offers</span><strong><%= stats.ppoOffered %></strong></article>
+        <% } %>
+        <article class="ws-stat-card"><span>Attendance Logs</span><strong><%= stats.attendanceCount %></strong></article>
+        <article class="ws-stat-card"><span>Daily Reports</span><strong><%= stats.dailyReportsCount %></strong></article>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>CSV Data Exports</h2>
+          <p>Download live database records with formula-injection protection.</p>
+        </div>
+        <div class="ws-inline-actions">
+          <% if (typeof isGlobalAnalytics === 'undefined' || isGlobalAnalytics) { %>
+            <a href="<%= wsBasePath %>/analytics/export?dataset=interns" class="ws-btn ws-btn-secondary">Export Interns CSV</a>
+            <a href="<%= wsBasePath %>/analytics/export?dataset=employees" class="ws-btn ws-btn-secondary">Export Employees CSV</a>
+          <% } %>
+          <a href="<%= wsBasePath %>/analytics/export?dataset=tasks" class="ws-btn ws-btn-secondary">Export Tasks CSV</a>
+          <a href="<%= wsBasePath %>/analytics/export?dataset=attendance" class="ws-btn ws-btn-secondary">Export Attendance CSV</a>
+          <% if (typeof isGlobalAnalytics === 'undefined' || isGlobalAnalytics) { %>
+            <a href="<%= wsBasePath %>/analytics/export?dataset=certificates" class="ws-btn ws-btn-secondary">Export Certificates CSV</a>
+          <% } %>
+        </div>
+      </section>
+
+      <% if (typeof isGlobalAnalytics === 'undefined' || isGlobalAnalytics) { %>
+        <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Optional Integrations Readiness</h2>
+          <p>Integrations remain disabled until environment credentials are configured.</p>
+        </div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Integration</th><th>Status</th><th>Required Environment Variables</th></tr></thead>
+            <tbody>
+              <% integrations.forEach((intg) => { %>
+                <tr>
+                  <td><strong><%= intg.name %></strong></td>
+                  <td><span class="ws-badge is-<%= intg.enabled ? 'success' : 'warn' %>"><%= intg.enabled ? 'Configured' : 'Disabled' %></span></td>
+                  <td><code><%= intg.envHint %></code></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

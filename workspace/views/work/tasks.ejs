@@ -1,0 +1,307 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%
+      const queryParams = new URLSearchParams();
+      if (typeof searchQuery !== 'undefined' && searchQuery) queryParams.set('q', searchQuery);
+      if (projectIdFilter) queryParams.set('projectId', String(projectIdFilter));
+      if (typeof sprintIdFilter !== 'undefined' && sprintIdFilter) queryParams.set('sprintId', String(sprintIdFilter));
+      if (typeof teamIdFilter !== 'undefined' && teamIdFilter) queryParams.set('teamId', String(teamIdFilter));
+      if (typeof assigneeFilter !== 'undefined' && assigneeFilter) queryParams.set('assigneeUserId', String(assigneeFilter));
+      if (priorityFilter) queryParams.set('priority', priorityFilter);
+      if (typeof statusFilter !== 'undefined' && statusFilter) queryParams.set('status', statusFilter);
+      const boardHref = `${wsBasePath}/work/tasks?view=board${queryParams.toString() ? '&' + queryParams.toString() : ''}`;
+      const listHref = `${wsBasePath}/work/tasks?view=list${queryParams.toString() ? '&' + queryParams.toString() : ''}`;
+    %>
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Work &amp; Delivery / My Tasks</span>
+        <h1>My Tasks</h1>
+      </div>
+      <div class="ws-inline-actions">
+        <a href="<%= boardHref %>" class="ws-btn ws-btn-sm <%= viewMode === 'board' ? 'ws-btn-primary' : 'ws-btn-secondary' %>"><i class="bi bi-kanban"></i> Board</a>
+        <a href="<%= listHref %>" class="ws-btn ws-btn-sm <%= viewMode === 'list' ? 'ws-btn-primary' : 'ws-btn-secondary' %>"><i class="bi bi-list-ul"></i> List</a>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <%
+        const formatRichUser = (u) => {
+          if (!u) return '';
+          const emp = u.employeeProfile;
+          const intr = u.internProfile;
+          const code = emp?.employeeCode || intr?.internCode || null;
+          const dept = emp?.department?.name || intr?.department?.name || null;
+          const desig = emp?.designation || intr?.positionTitle || null;
+          const role = emp ? 'Employee' : (intr ? 'Intern' : ((u.roles || []).map((r) => r.slug).join(', ') || 'Staff'));
+          const meta = [code, dept, desig, role].filter(Boolean).join(' • ');
+          return meta ? `${u.fullName} (${meta})` : `${u.fullName} (@${u.username})`;
+        };
+        const getInitials = (name) => {
+          const parts = String(name || 'U').trim().split(/\s+/).filter(Boolean);
+          return parts.length >= 2 ? `${parts[0][0]}${parts[1][0]}`.toUpperCase() : parts[0].slice(0, 2).toUpperCase();
+        };
+        const inProgressCount = tasks.filter((t) => t.status === 'In Progress').length;
+        const reviewCount = tasks.filter((t) => t.status === 'Under Review').length;
+        const revisionCount = tasks.filter((t) => t.status === 'Revision Required').length;
+        const doneCount = tasks.filter((t) => ['Approved', 'Completed'].includes(t.status)).length;
+        const overdueCount = tasks.filter((t) => t.dueDate && t.dueDate < today && !['Approved', 'Completed', 'Cancelled'].includes(t.status)).length;
+      %>
+
+      <section class="ws-task-hero">
+        <div>
+          <span class="ws-badge is-info" style="margin-bottom:6px;">Work &amp; Delivery</span>
+          <h2 style="margin:0 0 4px;font-size:18px;color:#023047;">Task Delivery Summary</h2>
+          <p style="margin:0;" class="ws-muted">Focused execution board for your authorized tasks, submissions, revisions, and deadlines.</p>
+        </div>
+        <% if (canCreateTasks) { %>
+          <a href="#wsCreateTaskPanel" class="ws-btn ws-btn-primary" onclick="var d=document.getElementById('wsCreateTaskDetails');if(d)d.open=true;"><i class="bi bi-plus-lg"></i> Create Task</a>
+        <% } %>
+      </section>
+
+      <section class="ws-task-summary-grid" aria-label="Task counts">
+        <article class="ws-task-stat is-sky"><span>Total Assigned</span><strong><%= tasks.length %></strong></article>
+        <article class="ws-task-stat is-lavender"><span>In Progress</span><strong><%= inProgressCount %></strong></article>
+        <article class="ws-task-stat is-cyan"><span>Under Review</span><strong><%= reviewCount %></strong></article>
+        <article class="ws-task-stat is-pink"><span>Revision Required</span><strong><%= revisionCount %></strong></article>
+        <article class="ws-task-stat is-mint"><span>Completed</span><strong><%= doneCount %></strong></article>
+        <article class="ws-task-stat is-amber"><span>Overdue</span><strong style="color:<%= overdueCount ? '#c2410c' : '#023047' %>;"><%= overdueCount %></strong></article>
+      </section>
+
+      <% if (canCreateTasks) { %>
+        <section class="ws-panel" id="wsCreateTaskPanel" style="border-radius:16px;">
+          <details id="wsCreateTaskDetails">
+            <summary style="cursor:pointer;font-weight:700;font-size:14px;color:#023047;"><i class="bi bi-plus-circle"></i> Create &amp; Assign Task</summary>
+            <form method="post" action="<%= wsBasePath %>/work/tasks" class="ws-form-grid" style="margin-top:14px;">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <label class="ws-field"><span>Task Title *</span><input type="text" name="title" required placeholder="Clear deliverable title"></label>
+              <label class="ws-field">
+                <span>Project *</span>
+                <select name="projectId" id="wsTaskProjectSelect" required data-searchable="true" data-search-placeholder="Search project...">
+                  <option value="">Select project</option>
+                  <% (typeof creatableProjects !== 'undefined' ? creatableProjects : projects).forEach((p) => { %><option value="<%= p.id %>"><%= p.projectCode %> — <%= p.name %></option><% }) %>
+                </select>
+              </label>
+              <label class="ws-field">
+                <span>Project Team (Recommended for Team Review)</span>
+                <select name="teamId" id="wsTaskTeamSelect" data-searchable="true" data-search-placeholder="Search team...">
+                  <option value="">Project-Wide Task (No Specific Team)</option>
+                  <% (teams || []).forEach((t) => {
+                    const memberIds = Array.from(new Set([...(t.teamMemberships || []).map((m) => m.userId), ...(t.teamLeadId ? [t.teamLeadId] : [])]));
+                  %>
+                    <option value="<%= t.id %>" data-project-id="<%= t.projectId || '' %>" data-member-ids="<%= memberIds.join(',') %>"><%= t.name %><%= t.teamLead ? ` (Lead: ${t.teamLead.fullName})` : '' %></option>
+                  <% }) %>
+                </select>
+              </label>
+              <label class="ws-field">
+                <span>Sprint</span>
+                <select name="sprintId" id="wsTaskSprintSelect">
+                  <option value="">Backlog / No Sprint</option>
+                  <% sprints.forEach((s) => { %><option value="<%= s.id %>" data-project-id="<%= s.projectId || '' %>"><%= s.sprintCode %> — <%= s.name %></option><% }) %>
+                </select>
+              </label>
+              <label class="ws-field">
+                <span>Assignee</span>
+                <select name="assigneeUserId" id="wsTaskAssigneeSelect" data-searchable="true" data-search-placeholder="Search eligible assignee...">
+                  <option value="">Unassigned (Backlog Draft)</option>
+                  <% users.forEach((u) => { %><option value="<%= u.id %>"><%= formatRichUser(u) %></option><% }) %>
+                </select>
+              </label>
+              <label class="ws-field">
+                <span>Priority</span>
+                <select name="priority">
+                  <% priorities.forEach((pr) => { %><option value="<%= pr %>" <%= pr === 'Medium' ? 'selected' : '' %>><%= pr %></option><% }) %>
+                </select>
+              </label>
+              <label class="ws-field"><span>Start Date</span><input type="date" name="startDate"></label>
+              <label class="ws-field"><span>Due Date</span><input type="date" name="dueDate"></label>
+              <label class="ws-field">
+                <span>Final Reviewer (PM / Super Admin)</span>
+                <select name="reviewerUserId">
+                  <option value="">Assigned Project Manager (Default)</option>
+                  <% (typeof reviewers !== 'undefined' ? reviewers : []).forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %> (@<%= u.username %>)</option><% }) %>
+                </select>
+              </label>
+              <label class="ws-field"><span>Est. Hours</span><input type="number" step="0.5" min="0" name="estimatedHours"></label>
+              <label class="ws-field" style="grid-column: 1 / -1;"><span>Description &amp; Acceptance Criteria</span><textarea name="description" rows="2" placeholder="Describe expected output and acceptance criteria"></textarea></label>
+              <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Create Task</button></div>
+            </form>
+            <script>
+              (function () {
+                var projSel = document.getElementById('wsTaskProjectSelect');
+                var teamSel = document.getElementById('wsTaskTeamSelect');
+                var sprintSel = document.getElementById('wsTaskSprintSelect');
+                var assigneeSel = document.getElementById('wsTaskAssigneeSelect');
+                if (!projSel || !teamSel || !assigneeSel) return;
+                var projMembers = <%- JSON.stringify((projectMembers || []).reduce((acc, pm) => { (acc[pm.projectId] = acc[pm.projectId] || []).push(String(pm.userId)); return acc; }, {})) %>;
+                function filterOptions() {
+                  var pid = projSel.value;
+                  Array.from(teamSel.options).forEach(function (opt) {
+                    if (!opt.value) return;
+                    var show = !pid || opt.getAttribute('data-project-id') === pid;
+                    opt.hidden = !show;
+                    if (!show && opt.selected) teamSel.value = '';
+                  });
+                  if (sprintSel) {
+                    Array.from(sprintSel.options).forEach(function (opt) {
+                      if (!opt.value) return;
+                      var spPid = opt.getAttribute('data-project-id');
+                      var show = !pid || !spPid || spPid === pid;
+                      opt.hidden = !show;
+                      if (!show && opt.selected) sprintSel.value = '';
+                    });
+                  }
+                  var selectedTeamOpt = teamSel.options[teamSel.selectedIndex];
+                  var teamMemberStr = selectedTeamOpt && selectedTeamOpt.value ? selectedTeamOpt.getAttribute('data-member-ids') : '';
+                  var allowedIds = teamMemberStr ? teamMemberStr.split(',').filter(Boolean) : (pid ? (projMembers[pid] || []) : null);
+                  Array.from(assigneeSel.options).forEach(function (opt) {
+                    if (!opt.value) return;
+                    var show = !allowedIds || allowedIds.indexOf(opt.value) !== -1;
+                    opt.hidden = !show;
+                    if (!show && opt.selected) assigneeSel.value = '';
+                  });
+                }
+                projSel.addEventListener('change', filterOptions);
+                teamSel.addEventListener('change', filterOptions);
+              })();
+            </script>
+          </details>
+        </section>
+      <% } %>
+
+      <section class="ws-panel" style="border-radius:16px;">
+        <form method="get" action="<%= wsBasePath %>/work/tasks" class="ws-filter-bar" style="flex-wrap:wrap;gap:8px;align-items:end;">
+          <input type="hidden" name="view" value="<%= viewMode %>">
+          <input type="text" name="q" value="<%= typeof searchQuery !== 'undefined' ? searchQuery : '' %>" placeholder="Search task ID or title..." style="min-width:185px;">
+          <select name="projectId" data-searchable="true" data-search-placeholder="Project...">
+            <option value="">All Projects</option>
+            <% projects.forEach((p) => { %><option value="<%= p.id %>" <%= projectIdFilter === p.id ? 'selected' : '' %>><%= p.projectCode %> — <%= p.name %></option><% }) %>
+          </select>
+          <% if (teams && teams.length) { %>
+            <select name="teamId">
+              <option value="">All Teams</option>
+              <% teams.forEach((tm) => { %><option value="<%= tm.id %>" <%= (typeof teamIdFilter !== 'undefined' && teamIdFilter === tm.id) ? 'selected' : '' %>><%= tm.name %></option><% }) %>
+            </select>
+          <% } %>
+          <select name="sprintId">
+            <option value="">All Sprints</option>
+            <% sprints.forEach((s) => { %><option value="<%= s.id %>" <%= (typeof sprintIdFilter !== 'undefined' && sprintIdFilter === s.id) ? 'selected' : '' %>><%= s.sprintCode %> — <%= s.name %></option><% }) %>
+          </select>
+          <% if (canCreateTasks && users && users.length) { %>
+            <select name="assigneeUserId" data-searchable="true" data-search-placeholder="Assignee...">
+              <option value="">All Assignees</option>
+              <% users.forEach((u) => { %><option value="<%= u.id %>" <%= (typeof assigneeFilter !== 'undefined' && assigneeFilter === u.id) ? 'selected' : '' %>><%= u.fullName %></option><% }) %>
+            </select>
+          <% } %>
+          <select name="priority">
+            <option value="">All Priorities</option>
+            <% priorities.forEach((pr) => { %><option value="<%= pr %>" <%= priorityFilter === pr ? 'selected' : '' %>><%= pr %></option><% }) %>
+          </select>
+          <select name="status">
+            <option value="">All Statuses</option>
+            <% statuses.forEach((st) => { %><option value="<%= st %>" <%= (typeof statusFilter !== 'undefined' && statusFilter === st) ? 'selected' : '' %>><%= st %></option><% }) %>
+          </select>
+          <button type="submit" class="ws-btn ws-btn-secondary">Apply Filters</button>
+          <a href="<%= wsBasePath %>/work/tasks?view=<%= viewMode %>" class="ws-btn ws-btn-ghost">Reset</a>
+        </form>
+      </section>
+
+      <% if (!tasks.length) { %>
+        <section class="ws-task-empty-banner">
+          <i class="bi bi-check2-circle"></i>
+          <h3>No Tasks Assigned Right Now</h3>
+          <p>You currently have zero tasks matching this view. When a Project Manager assigns tasks to you or your appointed team, they will appear here automatically.</p>
+        </section>
+      <% } %>
+
+      <% if (viewMode === 'board') { %>
+        <%
+          const boardDisplayGroups = [
+            { label: 'To Do', colClass: 'col-todo', tasks: tasks.filter((t) => t.status === 'To Do') },
+            { label: 'In Progress', colClass: 'col-progress', tasks: tasks.filter((t) => t.status === 'In Progress') },
+            { label: 'Under Review', colClass: 'col-review', tasks: tasks.filter((t) => t.status === 'Under Review') },
+            { label: 'Revision Required', colClass: 'col-revision', tasks: tasks.filter((t) => t.status === 'Revision Required') },
+            { label: 'Done (Approved / Completed)', colClass: 'col-done', tasks: tasks.filter((t) => ['Approved', 'Completed'].includes(t.status)) },
+          ];
+          const extraCols = ['Backlog', 'Blocked', 'Cancelled']
+            .map((st) => ({ label: st, colClass: '', tasks: tasks.filter((t) => t.status === st) }))
+            .filter((c) => c.tasks.length > 0 || (typeof statusFilter !== 'undefined' && statusFilter === c.label));
+          const allBoardCols = [...boardDisplayGroups, ...extraCols];
+        %>
+        <section class="ws-kanban" aria-label="Kanban board">
+          <% allBoardCols.forEach((col) => { %>
+            <div class="ws-kanban-col <%= col.colClass %>">
+              <div class="ws-kanban-head">
+                <strong><%= col.label %></strong>
+                <span><%= col.tasks.length %></span>
+              </div>
+              <div class="ws-kanban-cards">
+                <% if (!col.tasks.length) { %>
+                  <div class="ws-kanban-empty"><i class="bi bi-inbox"></i><span>No tasks</span></div>
+                <% } %>
+                <% col.tasks.forEach((t) => { const isTaskOverdue = Boolean(t.dueDate && t.dueDate < today && !['Approved','Completed','Cancelled'].includes(t.status)); %>
+                  <a href="<%= wsBasePath %>/work/tasks/<%= t.id %>" class="ws-kanban-card">
+                    <div class="ws-kanban-meta">
+                      <code style="font-size:11.5px;color:#064b68;"><%= t.taskCode %></code>
+                      <span class="ws-badge is-<%= t.priority === 'Critical' || t.priority === 'High' ? 'danger' : 'info' %>"><%= t.priority %></span>
+                    </div>
+                    <div class="ws-kanban-card-title"><%= t.title %></div>
+                    <div class="ws-kanban-card-sub">
+                      <span><i class="bi bi-folder2"></i> <%= t.project ? t.project.name : '—' %></span>
+                      <% if (t.team) { %><span>· <i class="bi bi-people"></i> <%= t.team.name %></span><% } %>
+                    </div>
+                    <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                      <span class="ws-chip" style="font-size:10.5px;"><%= t.status %></span>
+                      <% if (isTaskOverdue) { %><span class="ws-badge is-danger" style="font-size:10.5px;">Overdue</span><% } %>
+                      <% if (t.status === 'Revision Required') { %><span class="ws-badge is-warn" style="font-size:10.5px;">Revision Required</span><% } %>
+                      <% if (t.prUrl || t.githubRepoUrl || t.submissionUrl) { %><span class="ws-chip" style="font-size:10.5px;"><i class="bi bi-paperclip"></i> Link</span><% } %>
+                    </div>
+                    <div class="ws-kanban-card-foot">
+                      <span style="display:inline-flex;align-items:center;gap:6px;">
+                        <span class="ws-avatar-mini"><%= getInitials(t.assignee ? t.assignee.fullName : 'U') %></span>
+                        <span><%= t.assignee ? t.assignee.fullName : 'Unassigned' %></span>
+                      </span>
+                      <span><%= t.dueDate || 'No due' %></span>
+                    </div>
+                  </a>
+                <% }) %>
+              </div>
+            </div>
+          <% }) %>
+        </section>
+      <% } else { %>
+        <section class="ws-panel" style="border-radius:16px;">
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Task ID</th><th>Task Title</th><th>Project</th><th>Team</th><th>Assignee</th><th>Priority</th><th>Status</th><th>Reviewer</th><th>Due Date</th><th>Updated At</th><th>Open</th></tr></thead>
+              <tbody>
+                <% if (!tasks.length) { %><tr><td colspan="11" class="ws-empty">No tasks found matching the current filters.</td></tr><% } %>
+                <% tasks.forEach((t) => { %>
+                  <tr>
+                    <td><code><%= t.taskCode %></code></td>
+                    <td><strong><%= t.title %></strong></td>
+                    <td><%= t.project ? t.project.name : '—' %></td>
+                    <td><%= t.team ? t.team.name : 'Project-Wide' %></td>
+                    <td><%= t.assignee ? t.assignee.fullName : 'Unassigned' %></td>
+                    <td><span class="ws-badge is-<%= ['High','Critical'].includes(t.priority) ? 'warn' : 'neutral' %>"><%= t.priority %></span></td>
+                    <td><span class="ws-badge is-info"><%= t.status %></span></td>
+                    <td><%= t.reviewer ? t.reviewer.fullName : '—' %></td>
+                    <td><%= t.dueDate || '—' %></td>
+                    <td><small class="ws-muted"><%= t.updatedAt ? new Date(t.updatedAt).toLocaleDateString() : '—' %></small></td>
+                    <td><a href="<%= wsBasePath %>/work/tasks/<%= t.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">Open</a></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

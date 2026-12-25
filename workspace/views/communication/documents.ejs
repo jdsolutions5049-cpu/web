@@ -1,0 +1,85 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Secure Storage</span>
+        <h1>Private Document Management</h1>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Upload Private Document</h2>
+          <p>Files are stored privately outside public static directories (max 5 MB: PDF, DOC/DOCX, PPT/PPTX, PNG/JPG, TXT, ZIP).</p>
+        </div>
+        <form method="post" action="<%= wsBasePath %>/documents/upload?_csrf=<%= wsCsrfToken %>" enctype="multipart/form-data" class="ws-form-grid">
+          <label class="ws-field"><span>Document Title *</span><input type="text" name="title" required maxlength="180"></label>
+          <label class="ws-field">
+            <span>Category</span>
+            <select name="category">
+              <% categories.forEach((cat) => { %><option value="<%= cat %>"><%= cat %></option><% }) %>
+            </select>
+          </label>
+          <% if (canManageAll) { %>
+            <label class="ws-field">
+              <span>Owner</span>
+              <select name="ownerUserId">
+                <% users.forEach((u) => { %><option value="<%= u.id %>" <%= u.id === wsUser.id ? 'selected' : '' %>><%= u.fullName %> (@<%= u.username %>)</option><% }) %>
+              </select>
+            </label>
+          <% } %>
+          <label class="ws-field"><span>File *</span><input type="file" name="document" required></label>
+          <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Upload Securely</button></div>
+        </form>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Authorized Documents</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Category</th>
+                <th>Owner</th>
+                <th>Version</th>
+                <th>Verification</th>
+                <th>Download</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!documents.length) { %><tr><td colspan="6" class="ws-empty">No documents uploaded yet.</td></tr><% } %>
+              <% documents.forEach((d) => { %>
+                <tr>
+                  <td><strong><%= d.title %></strong><br><small><%= d.fileName %> (<%= Math.max(1, Math.round(d.fileSize / 1024)) %> KB)</small></td>
+                  <td><%= d.category %></td>
+                  <td><%= d.owner ? d.owner.fullName : '—' %></td>
+                  <td>v<%= d.versionNumber %></td>
+                  <td>
+                    <span class="ws-badge is-<%= d.verificationStatus === 'Verified' ? 'success' : (d.verificationStatus === 'Pending' ? 'warn' : 'danger') %>"><%= d.verificationStatus %></span>
+                    <% if (canManageAll && d.verificationStatus === 'Pending') { %>
+                      <form method="post" action="<%= wsBasePath %>/documents/<%= d.id %>/verify" class="ws-inline-form" style="margin-top:6px;">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <button type="submit" name="status" value="Verified" class="ws-btn ws-btn-sm ws-btn-primary">Verify</button>
+                        <button type="submit" name="status" value="Rejected" class="ws-btn ws-btn-sm ws-btn-secondary">Reject</button>
+                      </form>
+                    <% } %>
+                  </td>
+                  <td><a href="<%= wsBasePath %>/documents/<%= d.id %>/download" class="ws-btn ws-btn-sm ws-btn-secondary">Download</a></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

@@ -2,81 +2,232 @@
 <div class="ws-layout">
   <%- include('partials/sidebar') %>
   <div class="ws-main">
-    <header class="ws-topbar">
-      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
-      <div>
-        <span class="ws-eyebrow">Account</span>
-        <h1>My Profile</h1>
-      </div>
-      <a href="<%= wsBasePath %>/profile/change-password" class="ws-btn ws-btn-secondary">Change Password</a>
-    </header>
+    <%- include('partials/topbar', { pageTitle: 'My Professional Profile', breadcrumb: 'Workspace / My Profile' }) %>
 
     <div class="ws-content">
-      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
-      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+      <% if (notice) { %><div class="ws-alert ws-alert-success" role="status"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error" role="alert"><%= error %></div><% } %>
 
-      <section class="ws-panel">
-        <div class="ws-panel-head">
-          <h2>Personal Information</h2>
-          <p>Update your display name and contact phone number.</p>
-        </div>
-        <form method="post" action="<%= wsBasePath %>/profile" class="ws-form-grid">
-          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
-          <label class="ws-field">
-            <span>Full Name</span>
-            <input type="text" name="fullName" required maxlength="120" value="<%= wsUser.fullName %>">
-          </label>
-          <label class="ws-field">
-            <span>Phone</span>
-            <input type="text" name="phone" maxlength="32" value="<%= wsUser.phone || '' %>" placeholder="+91 ...">
-          </label>
-          <label class="ws-field">
-            <span>Username</span>
-            <input type="text" value="@<%= wsUser.username %>" disabled>
-          </label>
-          <label class="ws-field">
-            <span>Email</span>
-            <input type="email" value="<%= wsUser.email %>" disabled>
-          </label>
-          <div class="ws-form-actions">
-            <button type="submit" class="ws-btn ws-btn-primary">Save Profile</button>
-          </div>
-        </form>
-      </section>
+      <%
+        const pInitials = String(wsUser.fullName || 'JD').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
+        const isOwner = wsUser.roles.includes('super_admin');
+        const isInternOnlyProfile = wsUser.roles.includes('intern') && !wsUser.roles.some((r) => ['super_admin', 'hr', 'project_manager', 'employee'].includes(r));
+        const isEmployeeOnlyProfile = wsUser.roles.includes('employee') && !wsUser.roles.some((r) => ['super_admin', 'hr', 'project_manager', 'intern'].includes(r));
+        const useSeparatedSettings = isInternOnlyProfile || isEmployeeOnlyProfile;
+        const rawDesig = employeeProfile?.designation || wsUser.primaryRoleName;
+        const designationLabel = isOwner ? 'Owner / Director' : (rawDesig === 'PM' ? 'Project Manager' : rawDesig);
+        const statusVal = fullUser ? fullUser.status : 'active';
+        const pInfo = typeof personalInfo !== 'undefined' && personalInfo ? personalInfo : { bio: '', location: '', emergencyContact: '' };
+        const roleListLabel = fullUser && fullUser.roles ? fullUser.roles.map((r) => r.name).join(', ') : wsUser.primaryRoleName;
+      %>
 
-      <% if (internProfile) { %>
-        <section class="ws-panel">
-          <div class="ws-panel-head">
-            <h2>Internship Profile</h2>
-            <p>Assigned internship details and mentor.</p>
+      <div class="ws-prof-wrap" data-profile-shell>
+        <!-- Compact Identity Header (shared across View & Edit modes; Edit Profile hides in Edit Mode) -->
+        <section class="ws-panel ws-prof-header" aria-label="Profile Identity">
+          <div class="ws-prof-identity">
+            <span class="ws-avatar ws-avatar-md"><%= pInitials %></span>
+            <div class="ws-prof-identity-copy">
+              <h2><%= wsUser.fullName %></h2>
+              <p><%= designationLabel %> · Jay Dynamic Solutions</p>
+            </div>
+            <span class="ws-badge is-<%= statusVal === 'active' ? 'success' : 'warn' %>">Account <%= statusVal %></span>
           </div>
-          <div class="ws-kv-grid">
-            <div><span>Intern ID</span><strong><%= internProfile.internCode %></strong></div>
-            <div><span>Domain</span><strong><%= internProfile.domain ? internProfile.domain.name : '—' %></strong></div>
-            <div><span>Batch</span><strong><%= internProfile.batch ? `${internProfile.batch.name} (${internProfile.batch.batchCode})` : '—' %></strong></div>
-            <div><span>Mode</span><strong><%= internProfile.mode %></strong></div>
-            <div><span>Joining Date</span><strong><%= internProfile.joiningDate %></strong></div>
-            <div><span>Mentor</span><strong><%= internProfile.mentor ? internProfile.mentor.fullName : 'Unassigned' %></strong></div>
+          <div class="ws-prof-header-actions">
+            <button type="button" class="ws-btn ws-btn-primary" data-profile-edit-toggle><i class="bi bi-pencil"></i> Edit Profile</button>
+            <% if (useSeparatedSettings) { %>
+              <a href="<%= wsBasePath %>/settings" class="ws-btn ws-btn-secondary"><i class="bi bi-gear"></i> Account Settings</a>
+            <% } else { %>
+              <a href="<%= wsBasePath %>/profile/change-password" class="ws-btn ws-btn-secondary"><i class="bi bi-gear"></i> Account Settings</a>
+            <% } %>
           </div>
         </section>
-      <% } %>
 
-      <% if (employeeProfile) { %>
-        <section class="ws-panel">
+        <!-- Account Overview (balanced 4-column row, displayed once) -->
+        <section class="ws-panel" aria-label="Account Overview">
           <div class="ws-panel-head">
-            <h2>Employee Record</h2>
-            <p>Organization and designation details.</p>
+            <div><h2>Account Overview</h2><p>System identity, authorized role scope, and account metadata.</p></div>
+            <div class="ws-prof-timestamps">
+              <span><strong>Created:</strong> <%= fullUser ? formatIstTimestamp(fullUser.createdAt) : '—' %></span>
+              <span><strong>Last Login:</strong> <%= fullUser && fullUser.lastLoginAt ? formatIstTimestamp(fullUser.lastLoginAt) : 'Current session' %></span>
+            </div>
           </div>
-          <div class="ws-kv-grid">
-            <div><span>Employee ID</span><strong><%= employeeProfile.employeeCode %></strong></div>
-            <div><span>Department</span><strong><%= employeeProfile.departmentName || '—' %></strong></div>
-            <div><span>Designation</span><strong><%= employeeProfile.designation %></strong></div>
-            <div><span>Employment Type</span><strong><%= employeeProfile.employmentType %></strong></div>
-            <div><span>Joining Date</span><strong><%= employeeProfile.joiningDate %></strong></div>
-            <div><span>Status</span><strong><%= employeeProfile.employmentStatus %></strong></div>
+          <div class="ws-prof-kv-4">
+            <div class="ws-prof-kv-item"><span>Account ID</span><strong>#<%= fullUser ? fullUser.id : wsUser.id %></strong></div>
+            <div class="ws-prof-kv-item"><span>Authorized Roles</span><strong><%= roleListLabel %></strong></div>
+            <div class="ws-prof-kv-item"><span>Governance Scope</span><strong><%= isOwner ? 'Company Owner · Full Governance' : 'Role-Based Operational Scope' %></strong></div>
+            <div class="ws-prof-kv-item"><span>Account Status</span><strong><%= statusVal %></strong></div>
           </div>
         </section>
-      <% } %>
+
+        <% if (employeeProfile && !isInternOnlyProfile) { %>
+          <section class="ws-panel" aria-label="Professional Record">
+            <div class="ws-panel-head"><div><h2>Professional &amp; Organizational Record</h2><p>Official company assignment and employment details.</p></div></div>
+            <div class="ws-prof-kv-4">
+              <div class="ws-prof-kv-item"><span>Employee ID</span><strong><%= employeeProfile.employeeCode %></strong></div>
+              <div class="ws-prof-kv-item"><span>Department</span><strong><%= employeeProfile.departmentName || 'Not assigned' %></strong></div>
+              <div class="ws-prof-kv-item"><span>Joining Date</span><strong><%= employeeProfile.joiningDate || 'Not set' %></strong></div>
+              <div class="ws-prof-kv-item"><span>Employment Status</span><strong><%= employeeProfile.employmentStatus %></strong></div>
+            </div>
+          </section>
+        <% } %>
+
+        <!-- VIEW MODE: Personal Information (default visible) -->
+        <section class="ws-panel" aria-label="Personal Information" data-profile-view-section>
+          <div class="ws-panel-head">
+            <div><h2>Personal Information</h2><p>Your personal identity, contact details, and short biography.</p></div>
+          </div>
+          <div class="ws-prof-kv-3">
+            <div class="ws-prof-kv-item"><span>Username</span><strong>@<%= wsUser.username %></strong></div>
+            <div class="ws-prof-kv-item"><span>Registered Email</span><strong><%= wsUser.email %></strong></div>
+            <div class="ws-prof-kv-item"><span>Contact Number</span><strong><%= (fullUser && fullUser.phone) || wsUser.phone || 'Not set' %></strong></div>
+          </div>
+          <div class="ws-prof-kv-2" style="margin-top:12px;">
+            <div class="ws-prof-kv-item"><span>Location</span><strong><%= pInfo.location || 'Not set' %></strong></div>
+            <div class="ws-prof-kv-item"><span>Emergency Contact</span><strong><%= pInfo.emergencyContact || 'Not set' %></strong></div>
+          </div>
+          <div class="ws-prof-kv-item" style="margin-top:12px;">
+            <span>About Me / Bio</span>
+            <strong><%= pInfo.bio || 'No bio added yet.' %></strong>
+          </div>
+        </section>
+
+        <!-- EDIT MODE: Exact 2-column grid (hidden by default; replaces Personal Information) -->
+        <section class="ws-panel" id="editPersonalInfo" aria-label="Edit Personal Details" data-profile-edit-section hidden>
+          <div class="ws-panel-head">
+            <div><h2>Edit Personal Details</h2><p>Update your permitted personal and contact details below.</p></div>
+          </div>
+          <form method="post" action="<%= wsBasePath %>/profile" data-profile-edit-form>
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <div class="ws-prof-edit-grid">
+              <div class="ws-field">
+                <label for="profName">Full Name *</label>
+                <input id="profName" type="text" name="fullName" required maxlength="120" value="<%= wsUser.fullName %>">
+              </div>
+              <div class="ws-field">
+                <label for="profPhone">Contact Number</label>
+                <input id="profPhone" type="text" name="phone" maxlength="32" value="<%= (fullUser && fullUser.phone) || wsUser.phone || '' %>" placeholder="+91 ...">
+              </div>
+              <div class="ws-field">
+                <label for="profLocation">Location</label>
+                <input id="profLocation" type="text" name="location" maxlength="120" value="<%= pInfo.location || '' %>" placeholder="City, State">
+              </div>
+              <div class="ws-field">
+                <label for="profEmergency">Emergency Contact</label>
+                <input id="profEmergency" type="text" name="emergencyContact" maxlength="120" value="<%= pInfo.emergencyContact || '' %>" placeholder="Name &amp; Phone">
+              </div>
+              <div class="ws-field ws-prof-col-full">
+                <label for="profBio">About Me / Bio</label>
+                <textarea id="profBio" name="bio" rows="3" maxlength="500" placeholder="Short personal introduction..."><%= pInfo.bio || '' %></textarea>
+              </div>
+            </div>
+
+            <!-- Compact Horizontal Protected Account Details -->
+            <div class="ws-prof-protected" aria-label="Protected Account Details">
+              <div class="ws-prof-protected-title"><i class="bi bi-lock" aria-hidden="true"></i> Protected Account Details</div>
+              <div class="ws-prof-protected-items">
+                <span><strong>Username:</strong> @<%= wsUser.username %></span>
+                <span><strong>Official Email:</strong> <%= wsUser.email %></span>
+              </div>
+              <small>Changes to protected fields require authorized administrator approval.</small>
+            </div>
+
+            <!-- Bottom-right horizontal actions -->
+            <div class="ws-prof-form-actions">
+              <button type="button" class="ws-btn ws-btn-secondary" data-profile-edit-cancel>Cancel</button>
+              <button type="submit" class="ws-btn ws-btn-primary">Save Changes</button>
+            </div>
+          </form>
+        </section>
+
+        <% if (!useSeparatedSettings) { %>
+          <section class="ws-panel" id="settings">
+            <div class="ws-panel-head"><div><h2>Preferences &amp; Settings</h2><p>Control notification cadence and your default Workspace landing view.</p></div></div>
+            <form method="post" action="<%= wsBasePath %>/profile/preferences" class="ws-prof-edit-grid">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <div class="ws-field"><label for="prefDigest">Notification Email Cadence</label>
+                <select id="prefDigest" name="emailDigest">
+                  <option value="immediate" <%= preferences?.emailDigest === 'immediate' ? 'selected' : '' %>>Immediate</option>
+                  <option value="daily" <%= preferences?.emailDigest === 'daily' ? 'selected' : '' %>>Daily Summary</option>
+                </select>
+              </div>
+              <div class="ws-field"><label for="prefLanding">Default Landing Page</label>
+                <select id="prefLanding" name="defaultLanding">
+                  <% if (isOwner) { %>
+                    <option value="/dashboard" <%= preferences?.defaultLanding === '/dashboard' ? 'selected' : '' %>>Control Room Dashboard</option>
+                    <option value="/admin/projects" <%= preferences?.defaultLanding === '/admin/projects' ? 'selected' : '' %>>Projects Portfolio</option>
+                    <option value="/admin/users" <%= preferences?.defaultLanding === '/admin/users' ? 'selected' : '' %>>People &amp; Roles</option>
+                    <option value="/decisions" <%= preferences?.defaultLanding === '/decisions' ? 'selected' : '' %>>Decision Register</option>
+                    <option value="/meetings" <%= preferences?.defaultLanding === '/meetings' ? 'selected' : '' %>>Meetings &amp; Minutes</option>
+                  <% } else { %>
+                    <option value="/dashboard" <%= preferences?.defaultLanding === '/dashboard' ? 'selected' : '' %>>Overview &amp; My Day</option>
+                    <option value="/projects" <%= preferences?.defaultLanding === '/projects' ? 'selected' : '' %>>Assigned Projects</option>
+                    <option value="/work/tasks" <%= preferences?.defaultLanding === '/work/tasks' ? 'selected' : '' %>>Tasks &amp; Board</option>
+                    <option value="/work/messages" <%= preferences?.defaultLanding === '/work/messages' ? 'selected' : '' %>>Project Messages</option>
+                    <option value="/meetings" <%= preferences?.defaultLanding === '/meetings' ? 'selected' : '' %>>Meetings &amp; Minutes</option>
+                    <option value="/decisions" <%= preferences?.defaultLanding === '/decisions' ? 'selected' : '' %>>Decision Register</option>
+                  <% } %>
+                </select>
+              </div>
+              <div class="ws-prof-form-actions ws-prof-col-full"><button type="submit" class="ws-btn ws-btn-secondary">Save Preferences</button></div>
+            </form>
+          </section>
+
+          <div class="ws-grid-2">
+            <section class="ws-panel">
+              <div class="ws-panel-head">
+                <div><h2>Active Sessions (<%= activeSessions.length %>)</h2><p>Active browser sessions.</p></div>
+                <form method="post" action="<%= wsBasePath %>/profile/revoke-other-sessions">
+                  <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                  <button type="submit" class="ws-btn ws-btn-sm ws-btn-danger">Revoke Others</button>
+                </form>
+              </div>
+              <div class="ws-table-wrap">
+                <table class="ws-table">
+                  <thead><tr><th>Session</th><th>Expires (IST)</th></tr></thead>
+                  <tbody>
+                    <% activeSessions.forEach((s) => { %>
+                      <tr><td><code><%= String(s.sid_hash).slice(0, 12) %>...</code> <%= s.sid_hash === currentSessionId ? '(Current)' : '' %></td><td><small><%= formatIstTimestamp(s.expires_at) %></small></td></tr>
+                    <% }) %>
+                    <% if (!activeSessions.length) { %><tr><td colspan="2" class="ws-empty">Current session active.</td></tr><% } %>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="ws-panel">
+              <div class="ws-panel-head"><div><h2>Security &amp; Login History</h2><p>Authentication outcomes and source IPs.</p></div></div>
+              <div class="ws-table-wrap">
+                <table class="ws-table">
+                  <thead><tr><th>Time (IST)</th><th>Outcome</th><th>IP</th></tr></thead>
+                  <tbody>
+                    <% loginHistory.forEach((lh) => { %>
+                      <tr><td><small><%= formatIstTimestamp(lh.createdAt) %></small></td><td><span class="ws-badge is-<%= lh.success ? 'success' : 'danger' %>"><%= lh.success ? 'Success' : (lh.failureReason || 'Failed') %></span></td><td><code><%= lh.ipAddress || '—' %></code></td></tr>
+                    <% }) %>
+                    <% if (!loginHistory.length) { %><tr><td colspan="3" class="ws-empty">No recent login history.</td></tr><% } %>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <section class="ws-panel">
+            <div class="ws-panel-head"><div><h2>Activity &amp; Security History (IST)</h2><p>Recent audited actions associated with your account.</p></div></div>
+            <% if (activityHistory.length) { %>
+              <div class="ws-timeline">
+                <% activityHistory.forEach((a) => { %>
+                  <div class="ws-timeline-item">
+                    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                      <strong><%= typeof formatHumanAuditAction === 'function' ? formatHumanAuditAction(a.action) : a.action %></strong>
+                      <small class="ws-muted"><%= formatIstTimestamp(a.createdAt) %></small>
+                    </div>
+                    <small class="ws-muted"><%= a.module || a.targetType || 'System' %> · <%= a.targetType %> #<%= a.targetId || '—' %></small>
+                  </div>
+                <% }) %>
+              </div>
+            <% } else { %><p class="ws-empty">No activity recorded yet.</p><% } %>
+          </section>
+        <% } %>
+      </div>
     </div>
   </div>
 </div>

@@ -1,0 +1,51 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div><span class="ws-eyebrow">Project Governance</span><h1>Project Risks &amp; Issues</h1></div>
+    </header>
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% if (canManage) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Log Risk or Issue</h2></div>
+          <form method="post" action="<%= wsBasePath %>/ops/risks" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <div><label>Project *</label><select name="projectId" required><% projects.forEach((p) => { %><option value="<%= p.id %>"><%= p.projectCode %> - <%= p.name %></option><% }) %></select></div>
+            <div><label>Type</label><select name="itemType"><option>Risk</option><option>Issue</option></select></div>
+            <div><label>Title *</label><input type="text" name="title" required></div>
+            <div><label>Severity</label><select name="severity"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></div>
+            <div><label>Owner</label><select name="ownerUserId"><% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %></option><% }) %></select></div>
+            <div><label>Due Date</label><input type="date" name="dueDate"></div>
+            <div style="grid-column:1 / -1;"><label>Mitigation Plan</label><textarea name="mitigationPlan" rows="2"></textarea></div>
+            <div><button type="submit" class="ws-btn ws-btn-primary">Save</button></div>
+          </form>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Project</th><th>Type / Severity</th><th>Title</th><th>Owner</th><th>Status</th></tr></thead>
+            <tbody>
+              <% risks.forEach((r) => { %>
+                <tr>
+                  <td><%= r.project ? r.project.projectCode : '—' %></td>
+                  <td><span class="ws-chip"><%= r.itemType %> &middot; <%= r.severity %></span></td>
+                  <td><strong><%= r.title %></strong></td>
+                  <td><%= r.owner ? r.owner.fullName : '—' %></td>
+                  <td><%= r.status %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

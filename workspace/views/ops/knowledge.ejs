@@ -1,0 +1,43 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div><span class="ws-eyebrow">Company SOPs &amp; Policies</span><h1>Knowledge Base</h1></div>
+    </header>
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% if (canPublish) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Publish Article</h2></div>
+          <form method="post" action="<%= wsBasePath %>/ops/knowledge" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <div><label>Title *</label><input type="text" name="title" required></div>
+            <div><label>Category</label><select name="category"><option>Policies</option><option>SOPs</option><option>WFH Guidelines</option><option>Technical Standards</option><option>Employee Handbook</option><option>Intern Guidelines</option></select></div>
+            <div style="grid-column:1 / -1;"><label>Content *</label><textarea name="content" rows="3" required></textarea></div>
+            <div><button type="submit" class="ws-btn ws-btn-primary">Publish</button></div>
+          </form>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <form method="get" action="<%= wsBasePath %>/ops/knowledge" class="ws-inline-form" style="margin-bottom:14px;">
+          <input type="text" name="q" value="<%= q %>" placeholder="Search articles...">
+          <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Search</button>
+        </form>
+        <% articles.forEach((a) => { %>
+          <article style="border-top:1px solid var(--ws-border);padding:12px 0;">
+            <span class="ws-chip"><%= a.category %></span>
+            <h3 style="margin:6px 0;"><%= a.title %></h3>
+            <p><%= a.content %></p>
+            <small>By <%= a.author ? a.author.fullName : '—' %></small>
+          </article>
+        <% }) %>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

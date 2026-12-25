@@ -1,0 +1,149 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Communication</span>
+        <h1>Announcements &amp; Notifications</h1>
+      </div>
+      <div class="ws-inline-actions">
+        <form method="post" action="<%= wsBasePath %>/notifications/read-all">
+          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+          <button type="submit" class="ws-btn ws-btn-secondary">Mark All Read</button>
+        </form>
+        <% if (notifications.length) { %>
+          <form method="post" action="<%= wsBasePath %>/notifications/delete-all" onsubmit="return confirm('Delete all of your notifications (read and unread)? This cannot be undone. Audit logs and email delivery records are preserved.');">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <button type="submit" class="ws-btn ws-btn-danger">Delete All Notifications</button>
+          </form>
+        <% } %>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% if (canPublish) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Publish Announcement</h2></div>
+          <form method="post" action="<%= wsBasePath %>/notifications/announcements" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field"><span>Title *</span><input type="text" name="title" required maxlength="180"></label>
+            <label class="ws-field">
+              <span>Audience</span>
+              <select name="audience">
+                <option value="All">All Workspace Users</option>
+                <option value="Interns">Interns Only</option>
+                <option value="Employees">Employees Only</option>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Priority</span>
+              <select name="priority">
+                <option value="Normal">Normal</option>
+                <option value="Important">Important</option>
+                <option value="Urgent">Urgent</option>
+              </select>
+            </label>
+            <label class="ws-field" style="grid-column: 1 / -1;"><span>Message *</span><textarea name="body" rows="2" required></textarea></label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Publish Announcement</button></div>
+          </form>
+        </section>
+      <% } %>
+
+      <% if (typeof canDirectNotify !== 'undefined' && canDirectNotify && typeof eligibleRecipients !== 'undefined' && eligibleRecipients.length) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Send Direct Individual Notification</h2><p>Notify an individual employee or intern within your authorized scope.</p></div>
+          <form method="post" action="<%= wsBasePath %>/notifications/direct" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field">
+              <span>Recipient *</span>
+              <select name="recipientUserId" required>
+                <% eligibleRecipients.forEach((u) => { %>
+                  <option value="<%= u.id %>"><%= u.fullName %> (@<%= u.username %>)</option>
+                <% }) %>
+              </select>
+            </label>
+            <label class="ws-field"><span>Title *</span><input type="text" name="title" required maxlength="180"></label>
+            <label class="ws-field">
+              <span>Priority</span>
+              <select name="priority">
+                <option value="Normal">Normal</option>
+                <option value="Important">Important</option>
+                <option value="Urgent">Urgent</option>
+              </select>
+            </label>
+            <label class="ws-field" style="grid-column: 1 / -1;"><span>Message *</span><textarea name="message" rows="2" required maxlength="500"></textarea></label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Send Notification</button></div>
+          </form>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>My Notifications</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Status</th><th>Priority / Type</th><th>Notification</th><th>Time</th><th>Action</th></tr></thead>
+            <tbody>
+              <% if (!notifications.length) { %><tr><td colspan="5" class="ws-empty">You have no notifications.</td></tr><% } %>
+              <% notifications.forEach((n) => { %>
+                <tr>
+                  <td><span class="ws-badge is-<%= n.isRead ? 'info' : 'warn' %>"><%= n.isRead ? 'Read' : 'Unread' %></span></td>
+                  <td><span class="ws-chip"><%= n.priority || 'Normal' %></span> <small><%= n.notificationType || 'system' %></small></td>
+                  <td>
+                    <strong><%= n.title %></strong><br><small><%= n.message %></small>
+                    <% if (Array.isArray(n.linksJson) && n.linksJson.length) { %>
+                      <div class="ws-chip-row" style="margin-top:4px;">
+                        <% n.linksJson.forEach((lk) => { %><a href="<%= lk.url %>" class="ws-chip"><%= lk.title %></a><% }) %>
+                      </div>
+                    <% } %>
+                    <% if (n.sender) { %><br><small>From: <%= n.sender.fullName %></small><% } %>
+                  </td>
+                  <td><%= new Date(n.createdAt).toLocaleString() %></td>
+                  <td>
+                    <div class="ws-inline-actions">
+                      <% if (!n.isRead) { %>
+                        <form method="post" action="<%= wsBasePath %>/notifications/<%= n.id %>/read">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Mark Read</button>
+                        </form>
+                      <% } %>
+                      <form method="post" action="<%= wsBasePath %>/notifications/<%= n.id %>/dismiss">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <button type="submit" class="ws-btn ws-btn-sm ws-btn-ghost">Dismiss</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Recent Announcements</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Announcement</th><th>Audience</th><th>Priority</th><th>Published By</th></tr></thead>
+            <tbody>
+              <% if (!announcements.length) { %><tr><td colspan="4" class="ws-empty">No announcements yet.</td></tr><% } %>
+              <% announcements.forEach((a) => { %>
+                <tr>
+                  <td><strong><%= a.title %></strong><br><small><%= a.body %></small></td>
+                  <td><%= a.audience %></td>
+                  <td><span class="ws-badge is-<%= a.priority === 'Urgent' ? 'danger' : (a.priority === 'Important' ? 'warn' : 'info') %>"><%= a.priority %></span></td>
+                  <td><%= a.author ? a.author.fullName : '—' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

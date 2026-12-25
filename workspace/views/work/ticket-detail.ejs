@@ -1,0 +1,80 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow"><%= ticket.ticketCode %> • <%= ticket.category %></span>
+        <h1><%= ticket.subject %></h1>
+      </div>
+      <div class="ws-inline-actions">
+        <span class="ws-badge is-<%= ticket.status === 'Resolved' || ticket.status === 'Closed' ? 'ok' : (ticket.status === 'Waiting for Intern' ? 'warn' : 'info') %>"><%= ticket.status %></span>
+        <a href="<%= wsBasePath %>/work/tickets" class="ws-btn ws-btn-secondary">All Tickets</a>
+        <% if (ticket.task) { %><a href="<%= wsBasePath %>/work/tasks/<%= ticket.task.id %>" class="ws-btn ws-btn-ghost">Open Task</a><% } %>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <div class="ws-grid-2">
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Issue Details</h2></div>
+          <p style="white-space:pre-wrap;"><%= ticket.description %></p>
+        </section>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Ticket Metadata</h2></div>
+          <div class="ws-kv-grid">
+            <div><span>Project</span><strong><%= ticket.project ? `${ticket.project.projectCode} — ${ticket.project.name}` : '—' %></strong></div>
+            <div><span>Task</span><strong><%= ticket.task ? `${ticket.task.taskCode} — ${ticket.task.title}` : '—' %></strong></div>
+            <div><span>Raised By</span><strong><%= ticket.raiser ? ticket.raiser.fullName : '—' %></strong></div>
+            <div><span>Assigned PM</span><strong><%= ticket.assignedPm ? `${ticket.assignedPm.fullName} (${ticket.assignedPm.email})` : 'Unassigned' %></strong></div>
+            <div><span>Category</span><strong><%= ticket.category %></strong></div>
+            <div><span>Status</span><strong><%= ticket.status %></strong></div>
+          </div>
+          <% if (canUpdateStatus) { %>
+            <form method="post" action="<%= wsBasePath %>/work/tickets/<%= ticket.id %>/status" class="ws-inline-actions" style="margin-top:14px;">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <select name="status">
+                <% statuses.forEach((s) => { %>
+                  <option value="<%= s %>" <%= ticket.status === s ? 'selected' : '' %>><%= s %></option>
+                <% }) %>
+              </select>
+              <button type="submit" class="ws-btn ws-btn-primary ws-btn-sm">Update Status</button>
+            </form>
+          <% } %>
+        </section>
+      </div>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Conversation (<%= (ticket.comments || []).length %>)</h2></div>
+        <% if (!(ticket.comments || []).length) { %>
+          <p class="ws-empty">No replies yet.</p>
+        <% } else { %>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+            <% ticket.comments.forEach((c) => { %>
+              <div style="border:1px solid var(--ws-border,#dbe7ef);border-radius:10px;padding:12px;">
+                <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                  <strong><%= c.author ? c.author.fullName : 'User' %></strong>
+                  <small><%= new Date(c.createdAt).toLocaleString() %></small>
+                </div>
+                <div style="white-space:pre-wrap;"><%= c.body %></div>
+              </div>
+            <% }) %>
+          </div>
+        <% } %>
+        <form method="post" action="<%= wsBasePath %>/work/tickets/<%= ticket.id %>/reply" class="ws-form">
+          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+          <label class="ws-field">
+            <span>Add Reply</span>
+            <textarea name="body" rows="3" required maxlength="3000" placeholder="Write a clear update or question..."></textarea>
+          </label>
+          <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Post Reply</button></div>
+        </form>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

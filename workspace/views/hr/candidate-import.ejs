@@ -1,0 +1,105 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Recruitment</span>
+        <h1>Bulk Candidate Import</h1>
+      </div>
+      <div class="ws-inline-actions">
+        <a href="<%= wsBasePath %>/hr/candidates/import/template?format=xlsx" class="ws-btn ws-btn-secondary">Download .xlsx Template</a>
+        <a href="<%= wsBasePath %>/hr/candidates/import/template?format=csv" class="ws-btn ws-btn-ghost">Download .csv Template</a>
+        <a href="<%= wsBasePath %>/hr/candidates" class="ws-btn ws-btn-ghost">Back to Candidates</a>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% if (typeof errorToken !== 'undefined' && errorToken) { %>
+        <div class="ws-alert ws-alert-warn" style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+          <span>Some rows failed validation or were duplicates and were skipped.</span>
+          <a href="<%= wsBasePath %>/hr/candidates/import/errors/<%= errorToken %>" class="ws-btn ws-btn-sm ws-btn-secondary">Download Rejected Rows CSV</a>
+        </div>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Upload Candidate Sheet (.xlsx or .csv)</h2>
+          <p>Imported candidates start in <strong>Applied</strong> status. No account credentials are sent and Super Admin approval is never bypassed.</p>
+        </div>
+        <form method="post" action="<%= wsBasePath %>/hr/candidates/import/preview?_csrf=<%= wsCsrfToken %>" enctype="multipart/form-data" class="ws-form">
+          <div class="ws-field">
+            <label for="candidateSheet">Select File (.xlsx or .csv, max 5 MB)</label>
+            <input id="candidateSheet" type="file" name="sheet" accept=".xlsx,.csv" required>
+          </div>
+          <div class="ws-form-actions">
+            <button type="submit" class="ws-btn ws-btn-primary">Upload &amp; Validate Preview</button>
+          </div>
+        </form>
+      </section>
+
+      <% if (preview) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head">
+            <h2>Validation Preview: <%= preview.fileName %></h2>
+            <div class="ws-inline-actions">
+              <span class="ws-badge is-ok"><%= preview.validRows.length %> Valid</span>
+              <span class="ws-badge is-<%= preview.rejectedRows.length ? 'danger' : 'info' %>"><%= preview.rejectedRows.length %> Rejected</span>
+            </div>
+          </div>
+
+          <% if (preview.validRows.length) { %>
+            <h3 style="margin:8px 0;">Valid Rows Ready to Import (<%= preview.validRows.length %>)</h3>
+            <div class="ws-table-wrap" style="margin-bottom:14px;">
+              <table class="ws-table">
+                <thead><tr><th>Row</th><th>Full Name</th><th>Email</th><th>Phone</th><th>Role</th><th>College / City</th></tr></thead>
+                <tbody>
+                  <% preview.validRows.forEach((r) => { %>
+                    <tr>
+                      <td><%= r.rowNumber %></td>
+                      <td><strong><%= r.fullName %></strong></td>
+                      <td><%= r.email %></td>
+                      <td><%= r.phone || '—' %></td>
+                      <td><span class="ws-chip"><%= r.appliedRole %></span></td>
+                      <td><%= r.college || r.city || '—' %></td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+            <form method="post" action="<%= wsBasePath %>/hr/candidates/import/confirm">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <input type="hidden" name="token" value="<%= token %>">
+              <button type="submit" class="ws-btn ws-btn-primary">Import <%= preview.validRows.length %> Valid Candidate(s)</button>
+            </form>
+          <% } %>
+
+          <% if (preview.rejectedRows.length) { %>
+            <h3 style="margin:18px 0 8px;">Rejected / Duplicate Rows (<%= preview.rejectedRows.length %>)</h3>
+            <div class="ws-table-wrap">
+              <table class="ws-table">
+                <thead><tr><th>Row</th><th>Full Name</th><th>Email</th><th>Phone</th><th>Reason</th></tr></thead>
+                <tbody>
+                  <% preview.rejectedRows.forEach((r) => { %>
+                    <tr>
+                      <td><%= r.rowNumber %></td>
+                      <td><%= r.fullName || '—' %></td>
+                      <td><%= r.email || '—' %></td>
+                      <td><%= r.phone || '—' %></td>
+                      <td><span style="color:#b42318;"><%= r.reason %></span></td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+          <% } %>
+        </section>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

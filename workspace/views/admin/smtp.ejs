@@ -1,0 +1,118 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'SMTP & Central Email Automation', breadcrumb: 'Administration / SMTP & Email' }) %>
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% const smtpReady = Boolean(cfg.host && cfg.user && cfg.fromEmail && cfg.pass && !String(cfg.pass).includes('Not Set')); %>
+      <% if (!smtpReady) { %>
+        <div class="ws-alert ws-alert-warn">
+          <strong>SMTP Status: Not Configured.</strong>
+          Missing required settings:
+          <%= !cfg.host ? 'SMTP_HOST ' : '' %>
+          <%= !cfg.user ? 'SMTP_USER ' : '' %>
+          <%= String(cfg.pass).includes('Not Set') ? 'SMTP_PASSWORD (env) ' : '' %>
+          <%= !cfg.fromEmail ? 'SMTP_FROM_EMAIL ' : '' %>.
+          Real test/send actions are disabled until configured.
+        </div>
+      <% } %>
+
+      <div class="ws-grid-2">
+        <section class="ws-panel">
+          <div class="ws-panel-head">
+            <div><h2>1–4. Provider, Sender &amp; Credential Status</h2><p>Passwords are stored strictly in <code>SMTP_PASSWORD</code> env and never exposed.</p></div>
+            <span class="ws-badge is-<%= smtpReady && cfg.isEnabled ? 'success' : 'warn' %>"><%= smtpReady && cfg.isEnabled ? 'Enabled' : 'Not Configured / Disabled' %></span>
+          </div>
+          <form method="post" action="<%= wsBasePath %>/admin/smtp/config" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <div class="ws-field"><label>Provider Name</label><input type="text" name="providerName" value="<%= cfg.providerName || 'Custom SMTP' %>"></div>
+            <div class="ws-field"><label>SMTP Host</label><input type="text" name="host" value="<%= cfg.host || '' %>" placeholder="smtp.hostinger.com"></div>
+            <div class="ws-field"><label>Port</label><input type="number" name="port" value="<%= cfg.port || 587 %>"></div>
+            <div class="ws-field"><label>Encryption Mode</label><select name="encryption"><option <%= cfg.encryption==='TLS'?'selected':'' %>>TLS</option><option <%= cfg.encryption==='SSL'?'selected':'' %>>SSL</option><option <%= cfg.encryption==='None'?'selected':'' %>>None</option></select></div>
+            <div class="ws-field"><label>Sender Email</label><input type="email" name="senderEmail" value="<%= cfg.fromEmail || '' %>" placeholder="workspace@jdsolutionss.com"></div>
+            <div class="ws-field"><label>Sender Display Name</label><input type="text" name="senderName" value="<%= cfg.fromName || 'JD WorkSpace' %>"></div>
+            <div class="ws-field"><label>SMTP Username</label><input type="text" name="username" value="<%= cfg.user || '' %>"></div>
+            <div class="ws-field"><label>Credential Status</label><input type="text" value="<%= cfg.pass %>" disabled></div>
+            <div class="ws-field" style="grid-column:1 / -1;"><label class="ws-check-inline"><input type="checkbox" name="isEnabled" value="1" <%= smtpReady && cfg.isEnabled ? 'checked' : '' %> <%= !smtpReady ? 'disabled' : '' %>> Enable Email Sending</label></div>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Save SMTP Configuration</button></div>
+          </form>
+        </section>
+
+        <section class="ws-panel">
+          <div class="ws-panel-head"><div><h2>5–7. Connection Test, Test Email &amp; Queue</h2><p>Verify live SMTP connectivity and process queued emails.</p></div></div>
+          <div class="ws-form-grid">
+            <form method="post" action="<%= wsBasePath %>/admin/smtp/test-connection">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <button type="submit" class="ws-btn ws-btn-secondary" <%= !smtpReady ? 'disabled' : '' %>>Test SMTP Connection</button>
+            </form>
+            <form method="post" action="<%= wsBasePath %>/admin/smtp/queue/process">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <button type="submit" class="ws-btn ws-btn-secondary">Process Email Queue Now</button>
+            </form>
+          </div>
+          <form method="post" action="<%= wsBasePath %>/admin/smtp/test-email" class="ws-inline-form" style="margin-top:16px;">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <input type="email" name="to" required placeholder="test-recipient@example.test">
+            <button type="submit" class="ws-btn ws-btn-primary" <%= !smtpReady ? 'disabled' : '' %>>Send Test Email</button>
+          </form>
+          <div class="ws-table-wrap" style="margin-top:16px;">
+            <table class="ws-table">
+              <thead><tr><th>Recipient</th><th>Template</th><th>Status</th><th>Attempts</th><th>Response</th></tr></thead>
+              <tbody>
+                <% queueItems.forEach((q) => { %>
+                  <tr><td><%= q.recipientEmail %></td><td><code><%= q.templateKey %></code></td><td><span class="ws-chip"><%= q.status %></span></td><td><%= q.attemptCount %>/<%= q.maxAttempts %></td><td><small><%= q.smtpResponse || '—' %></small></td></tr>
+                <% }) %>
+                <% if (!queueItems.length) { %><tr><td colspan="5" class="ws-empty">Email queue is empty.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>8. Email Templates (<%= templates.length %>)</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Key</th><th>Category</th><th>Subject</th><th>Status</th><th>Toggle</th></tr></thead>
+            <tbody>
+              <% templates.forEach((t) => { %>
+                <tr>
+                  <td><code><%= t.templateKey %></code></td>
+                  <td><%= t.category %></td>
+                  <td><%= t.subject %></td>
+                  <td><span class="ws-badge is-<%= t.isEnabled ? 'success' : 'danger' %>"><%= t.isEnabled ? 'Enabled' : 'Disabled' %></span></td>
+                  <td><form method="post" action="<%= wsBasePath %>/admin/smtp/templates/<%= t.id %>/toggle"><input type="hidden" name="_csrf" value="<%= wsCsrfToken %>"><button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary"><%= t.isEnabled ? 'Disable' : 'Enable' %></button></form></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>9. Email Delivery Logs</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Time (IST)</th><th>Recipient</th><th>Template</th><th>Status</th><th>Details</th></tr></thead>
+            <tbody>
+              <% logs.forEach((l) => { %>
+                <tr>
+                  <td><small><%= formatIstTimestamp(l.createdAt) %></small></td>
+                  <td><%= l.recipientEmail %></td>
+                  <td><code><%= l.templateKey %></code></td>
+                  <td><span class="ws-chip"><%= l.status %></span></td>
+                  <td><small><%= l.errorMessage || '—' %></small></td>
+                </tr>
+              <% }) %>
+              <% if (!logs.length) { %><tr><td colspan="5" class="ws-empty">No email delivery logs yet.</td></tr><% } %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

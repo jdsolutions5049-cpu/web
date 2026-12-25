@@ -14,11 +14,11 @@
       <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
       <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
 
-      <% if (canManage) { %>
+      <% if (canManageDepartments) { %>
         <section class="ws-panel">
           <div class="ws-panel-head">
             <h2>Create Department</h2>
-            <p>Define organizational units, reporting hierarchy, and department heads.</p>
+            <p>Define organizational units, reporting hierarchy, and department heads (Super Admin governance).</p>
           </div>
           <form method="post" action="<%= wsBasePath %>/org/departments" class="ws-form-grid">
             <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
@@ -43,6 +43,20 @@
               <input type="text" name="description" maxlength="255" placeholder="Scope and responsibilities">
             </label>
             <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Create Department</button></div>
+          </form>
+        </section>
+      <% } else if (canManage) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head">
+            <h2>Request New Department / Structural Change</h2>
+            <p>Super Admin controls company-wide Department creation and hierarchy. Submit a structural change request below.</p>
+          </div>
+          <form method="post" action="<%= wsBasePath %>/approvals/request" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <input type="hidden" name="requestType" value="Other">
+            <label class="ws-field"><span>Request Title *</span><input type="text" name="title" required maxlength="180" placeholder="e.g. Create Data Analytics Department"></label>
+            <label class="ws-field" style="grid-column: 1 / -1;"><span>Justification &amp; Proposed Structure *</span><input type="text" name="description" required maxlength="500" placeholder="Department code, parent unit, and proposed head"></label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Submit Request to Super Admin</button></div>
           </form>
         </section>
       <% } %>
@@ -77,7 +91,77 @@
                   <td><strong><%= empCountMap.get(d.id) || 0 %></strong></td>
                   <td><strong><%= internCountMap.get(d.id) || 0 %></strong></td>
                   <td><span class="ws-badge <%= d.isActive ? 'is-success' : 'is-danger' %>"><%= d.isActive ? 'Active' : 'Inactive' %></span></td>
-                  <td><a href="<%= wsBasePath %>/org/departments/<%= d.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">Open</a></td>
+                  <td>
+                    <a href="<%= wsBasePath %>/org/departments/<%= d.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">Open</a>
+                    <% if (canManageDepartments && (empCountMap.get(d.id) || 0) === 0 && (internCountMap.get(d.id) || 0) === 0) { %>
+                      <form method="post" action="<%= wsBasePath %>/org/departments/<%= d.id %>/delete" style="display:inline;" onsubmit="return confirm('Delete unreferenced department <%= d.name %>?');">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <button type="submit" class="ws-btn ws-btn-sm ws-btn-danger">Delete</button>
+                      </form>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Positions &amp; Designations Master</h2>
+          <p>Canonical job titles and designation levels mapped to Departments (separate from System Roles).</p>
+        </div>
+        <% if (canManage) { %>
+          <form method="post" action="<%= wsBasePath %>/org/designations" class="ws-form-grid" style="margin-bottom:16px;">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field"><span>Position / Title *</span><input type="text" name="name" required maxlength="120" placeholder="e.g. Full Stack Developer"></label>
+            <label class="ws-field">
+              <span>Department</span>
+              <select name="departmentId">
+                <option value="">Cross-Department / General</option>
+                <% departments.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %> (<%= d.code %>)</option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field"><span>Description</span><input type="text" name="description" maxlength="255" placeholder="Role level or summary"></label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Add Position</button></div>
+          </form>
+        <% } %>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead>
+              <tr>
+                <th>Position / Designation</th>
+                <th>Department</th>
+                <th>Description</th>
+                <th>Assigned Staff</th>
+                <th>Status</th>
+                <% if (canManage) { %><th>Actions</th><% } %>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!designations || !designations.length) { %><tr><td colspan="<%= canManage ? 6 : 5 %>" class="ws-empty">No positions configured yet.</td></tr><% } %>
+              <% (designations || []).forEach((des) => { const refCount = desigRefMap ? (desigRefMap.get(des.id) || 0) : 0; %>
+                <tr>
+                  <td><strong><%= des.name %></strong></td>
+                  <td><%= des.department ? `${des.department.name} (${des.department.code})` : 'General' %></td>
+                  <td><%= des.description || '—' %></td>
+                  <td><%= refCount %></td>
+                  <td><span class="ws-badge <%= des.isActive ? 'is-success' : 'is-danger' %>"><%= des.isActive ? 'Active' : 'Inactive' %></span></td>
+                  <% if (canManage) { %>
+                    <td>
+                      <form method="post" action="<%= wsBasePath %>/org/designations/<%= des.id %>/toggle" style="display:inline;">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary"><%= des.isActive ? 'Deactivate' : 'Activate' %></button>
+                      </form>
+                      <% if (refCount === 0) { %>
+                        <form method="post" action="<%= wsBasePath %>/org/designations/<%= des.id %>/delete" style="display:inline;" onsubmit="return confirm('Delete unreferenced position <%= des.name %>?');">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <button type="submit" class="ws-btn ws-btn-sm ws-btn-danger">Delete</button>
+                        </form>
+                      <% } %>
+                    </td>
+                  <% } %>
                 </tr>
               <% }) %>
             </tbody>

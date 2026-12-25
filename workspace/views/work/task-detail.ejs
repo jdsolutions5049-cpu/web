@@ -1,0 +1,413 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <!-- 1. Task Header -->
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow"><%= task.taskCode %> • <%= task.project ? `${task.project.projectCode} — ${task.project.name}` : '' %> • <%= task.team ? task.team.name : 'Project-Wide Task' %></span>
+        <h1><%= task.title %></h1>
+      </div>
+      <div class="ws-inline-actions">
+        <span class="ws-badge is-<%= task.priority === 'Critical' || task.priority === 'High' ? 'danger' : 'info' %>"><%= task.priority %></span>
+        <span class="ws-chip"><%= task.status %></span>
+        <% if (typeof contextualRoleLabel !== 'undefined' && contextualRoleLabel) { %><span class="ws-badge is-warn" data-contextual-role><%= contextualRoleLabel %></span><% } %>
+        <a href="<%= wsBasePath %>/work/tasks" class="ws-btn ws-btn-secondary">Back to Board</a>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+      <% if (isOverdue) { %><div class="ws-alert ws-alert-error">This task is past its due date (<%= task.dueDate %>).</div><% } %>
+
+      <!-- 2. Task Overview & 3. Assignment -->
+      <div class="ws-grid-2">
+        <section class="ws-td-section">
+          <div class="ws-td-section-head"><h2>Task Overview</h2></div>
+          <p style="margin:0 0 10px;"><strong>Description:</strong> <%= task.description || 'Not documented' %></p>
+          <p style="margin:0 0 10px;"><strong>Requirements / Instructions:</strong> <%= task.instructions || 'Not documented' %></p>
+          <p style="margin:0 0 10px;"><strong>Acceptance Criteria:</strong> <%= task.acceptanceCriteria || 'Not documented' %></p>
+          <% if (task.dependencies) { %><p style="margin:0;"><strong>Dependencies:</strong> <code><%= task.dependencies %></code></p><% } %>
+        </section>
+
+        <section class="ws-td-section">
+          <div class="ws-td-section-head"><h2>Assignment &amp; Ownership</h2></div>
+          <div class="ws-kv-grid">
+            <div><span>Project</span><strong><%= task.project ? `${task.project.projectCode} — ${task.project.name}` : '—' %></strong></div>
+            <div><span>Project Team</span><strong><%= taskCaps.teamScopeLabel %></strong></div>
+            <div><span>Assignee</span><strong><%= task.assignee ? task.assignee.fullName : 'Unassigned' %></strong></div>
+            <div><span>Team Lead</span><strong><%= taskCaps.teamLeadLabel %></strong></div>
+            <div><span>Final Reviewer</span><strong><%= task.reviewer ? task.reviewer.fullName : '—' %></strong></div>
+            <div><span>Due Date</span><strong><%= task.dueDate || '—' %></strong></div>
+            <div><span>Est. Hours</span><strong><%= task.estimatedHours || '—' %></strong></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 3C. Intern Task-Related Issue / Ticket Section -->
+      <% if ((typeof canRaiseTicket !== 'undefined' && canRaiseTicket) || (typeof taskTickets !== 'undefined' && taskTickets.length)) { %>
+        <section class="ws-td-section" style="margin-bottom:14px;">
+          <div class="ws-td-section-head">
+            <h2>Issue / Support Tickets (<%= typeof taskTickets !== 'undefined' ? taskTickets.length : 0 %>)</h2>
+            <a href="<%= wsBasePath %>/work/tickets" class="ws-btn ws-btn-sm ws-btn-ghost">All Tickets</a>
+          </div>
+          <% if (typeof taskTickets !== 'undefined' && taskTickets.length) { %>
+            <div class="ws-table-wrap" style="margin-bottom:12px;">
+              <table class="ws-table">
+                <thead><tr><th>Ticket</th><th>Category</th><th>Subject</th><th>Status</th><th>Raised By</th></tr></thead>
+                <tbody>
+                  <% taskTickets.forEach((t) => { %>
+                    <tr>
+                      <td><a href="<%= wsBasePath %>/work/tickets/<%= t.id %>"><strong><%= t.ticketCode %></strong></a></td>
+                      <td><span class="ws-chip"><%= t.category %></span></td>
+                      <td><%= t.subject %></td>
+                      <td><span class="ws-badge is-<%= t.status === 'Resolved' || t.status === 'Closed' ? 'ok' : (t.status === 'Waiting for Intern' ? 'warn' : 'info') %>"><%= t.status %></span></td>
+                      <td><%= t.raiser ? t.raiser.fullName : '—' %></td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+          <% } %>
+          <% if (typeof canRaiseTicket !== 'undefined' && canRaiseTicket) { %>
+            <details>
+              <summary class="ws-btn ws-btn-sm ws-btn-secondary" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><i class="bi bi-life-preserver"></i> Raise Issue / Ticket</summary>
+              <form method="post" action="<%= wsBasePath %>/work/tasks/<%= task.id %>/tickets" class="ws-form" style="margin-top:12px;">
+                <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                <div class="ws-form-grid">
+                  <div class="ws-field"><label>Project</label><input type="text" readonly value="<%= task.project ? `${task.project.projectCode} — ${task.project.name}` : '—' %>"></div>
+                  <div class="ws-field"><label>Task</label><input type="text" readonly value="<%= task.taskCode %> — <%= task.title %>"></div>
+                  <div class="ws-field"><label>Assigned Project Manager</label><input type="text" readonly value="<%= (typeof assignedPmInfo !== 'undefined' && assignedPmInfo) ? `${assignedPmInfo.fullName} (${assignedPmInfo.email})` : 'Unassigned' %>"></div>
+                  <div class="ws-field">
+                    <label for="tktCategory">Issue Category *</label>
+                    <select id="tktCategory" name="category" required>
+                      <% (typeof ticketCategories !== 'undefined' ? ticketCategories : []).forEach((cat) => { %>
+                        <option value="<%= cat %>"><%= cat %></option>
+                      <% }) %>
+                    </select>
+                  </div>
+                  <div class="ws-field" style="grid-column:1 / -1;"><label for="tktSubject">Subject *</label><input id="tktSubject" type="text" name="subject" required minlength="3" maxlength="180" placeholder="Brief summary of the issue or blocker"></div>
+                  <div class="ws-field" style="grid-column:1 / -1;"><label for="tktDesc">Description *</label><textarea id="tktDesc" name="description" rows="3" required minlength="10" maxlength="4000" placeholder="Explain the issue, steps taken, and what help you need from your PM..."></textarea></div>
+                </div>
+                <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary ws-btn-sm">Submit Ticket to PM</button></div>
+              </form>
+            </details>
+          <% } %>
+        </section>
+      <% } %>
+
+      <!-- 3B. Task Reference Materials (Read-Only PM References — NEVER counts as Submission Evidence) -->
+      <section class="ws-td-section" id="wsReferenceMaterials">
+        <div class="ws-td-section-head">
+          <h2>Task Reference Materials (<%= typeof referenceMaterials !== 'undefined' ? referenceMaterials.length : 0 %>)</h2>
+          <span class="ws-badge is-neutral">Reference Only</span>
+        </div>
+        <p class="ws-muted" style="margin:0 0 10px;font-size:12px;">Read-only guides, specs, or links provided by the Project Manager before work begins. Reference materials never count as assignee submission proof.</p>
+        <% if (typeof referenceMaterials !== 'undefined' && referenceMaterials.length) { %>
+          <ul class="ws-compact-list" style="margin-bottom:12px;">
+            <% referenceMaterials.forEach((rm) => { %>
+              <li>
+                <div>
+                  <span class="ws-chip" style="margin-right:6px;"><%= rm.materialType %></span>
+                  <strong><%= rm.title %></strong>
+                </div>
+                <div>
+                  <% if (rm.fileName) { %><a href="<%= wsBasePath %>/work/reference-materials/<%= rm.id %>/download" class="ws-btn ws-btn-sm ws-btn-secondary">Download</a><% } %>
+                  <% if (rm.externalUrl) { %><a href="<%= rm.externalUrl %>" target="_blank" rel="noopener" class="ws-btn ws-btn-sm ws-btn-secondary">Open Link</a><% } %>
+                </div>
+              </li>
+            <% }) %>
+          </ul>
+        <% } else { %>
+          <p class="ws-muted" style="margin:0 0 10px;font-size:12.5px;">No task-level reference materials attached yet.</p>
+        <% } %>
+        <% if (typeof canManageTask !== 'undefined' && canManageTask) { %>
+          <details>
+            <summary style="cursor:pointer;font-size:12.5px;font-weight:600;">+ Attach Reference Material (PM / Super Admin)</summary>
+            <form method="post" action="<%= wsBasePath %>/work/tasks/<%= task.id %>/reference-materials?_csrf=<%= wsCsrfToken %>" enctype="multipart/form-data" class="ws-form-grid" style="margin-top:10px;">
+              <label class="ws-field"><span>Title *</span><input type="text" name="title" required placeholder="API Spec / Wireframe / Repo Guide"></label>
+              <label class="ws-field"><span>Type</span>
+                <select name="materialType">
+                  <option value="reference_url">Reference URL</option>
+                  <option value="github_link">GitHub Reference Link</option>
+                  <option value="api_doc">API Documentation</option>
+                  <option value="figma_link">Figma Link</option>
+                  <option value="file">File Upload (PDF/DOC/PPT/Image)</option>
+                </select>
+              </label>
+              <label class="ws-field"><span>Reference URL (if link)</span><input type="url" name="externalUrl" placeholder="https://..."></label>
+              <label class="ws-field"><span>File (if file upload)</span><input type="file" name="deliverableFile" accept=".pdf,.ppt,.pptx,.doc,.docx,.zip,.png,.jpg,.jpeg"></label>
+              <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Attach Reference</button></div>
+            </form>
+          </details>
+        <% } %>
+      </section>
+
+      <!-- 4A. Assignee-Only Submission Workspace -->
+      <% if (taskCaps.canSubmit) { %>
+        <section class="ws-td-section" id="wsSubmissionWorkspace">
+          <div class="ws-td-section-head">
+            <h2><%= task.status === 'Revision Required' ? 'Submission Workspace — Resubmit Work' : 'Submission Workspace' %></h2>
+            <span class="ws-chip"><%= task.taskCode %></span>
+          </div>
+          <p class="ws-muted" style="margin:0 0 12px;font-size:12.5px;">Submitting moves the same task (<code><%= task.taskCode %></code>) to <strong>Under Review</strong> and preserves previous submission versions. At least one deliverable file or valid repository/PR/demo URL is required (notes alone are not accepted).</p>
+          <div id="wsSubmitError" class="ws-alert ws-alert-error" hidden style="display:none;margin-bottom:12px;"></div>
+          <form method="post" id="wsTaskSubmitForm" action="<%= wsBasePath %>/work/tasks/<%= task.id %>/submit?_csrf=<%= wsCsrfToken %>" enctype="multipart/form-data" class="ws-form-grid">
+            <label class="ws-field"><span>GitHub Repository URL</span><input type="url" name="githubRepoUrl" value="<%= task.githubRepoUrl || '' %>" placeholder="https://github.com/org/repo"></label>
+            <label class="ws-field"><span>Pull Request URL</span><input type="url" name="prUrl" value="<%= task.prUrl || '' %>" placeholder="https://github.com/org/repo/pull/1"></label>
+            <label class="ws-field"><span>Feature Branch / Demo URL</span><input type="url" name="submissionUrl" value="<%= task.submissionUrl || '' %>" placeholder="https://github.com/org/repo/tree/feature-branch"></label>
+            <label class="ws-field"><span>Attach Deliverable File (PDF, PPT/PPTX, DOC/DOCX)</span><input type="file" name="deliverableFile" accept=".pdf,.ppt,.pptx,.doc,.docx,.zip,.png,.jpg,.jpeg"></label>
+            <label class="ws-field" style="grid-column:1 / -1;"><span>Submission Notes</span><input type="text" name="submissionNotes" placeholder="Summary of changes, PR notes, or revision fixes"></label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary"><%= task.status === 'Revision Required' ? 'Resubmit for Review' : 'Submit for Review' %></button></div>
+          </form>
+          <script>
+            (function () {
+              var form = document.getElementById('wsTaskSubmitForm');
+              var errBox = document.getElementById('wsSubmitError');
+              if (!form || !errBox) return;
+              function validUrl(v) {
+                if (!v) return true;
+                try {
+                  var u = new URL(v);
+                  return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname.indexOf('.') !== -1;
+                } catch (_) { return false; }
+              }
+              form.addEventListener('submit', function (e) {
+                var repo = (form.querySelector('[name="githubRepoUrl"]')?.value || '').trim();
+                var pr = (form.querySelector('[name="prUrl"]')?.value || '').trim();
+                var demo = (form.querySelector('[name="submissionUrl"]')?.value || '').trim();
+                var fileEl = form.querySelector('[name="deliverableFile"]');
+                var hasFile = Boolean(fileEl && fileEl.files && fileEl.files.length > 0);
+                var msg = '';
+                if (!validUrl(repo)) msg = 'Enter a valid http(s) GitHub Repository URL.';
+                else if (!validUrl(pr)) msg = 'Enter a valid http(s) Pull Request URL.';
+                else if (!validUrl(demo)) msg = 'Enter a valid http(s) Feature Branch / Demo URL.';
+                else if (!hasFile && !repo && !pr && !demo) {
+                  msg = 'Deliverable evidence is required: attach a file or provide a valid GitHub Repository, Pull Request, or Demo URL. Submission notes alone are not accepted.';
+                }
+                if (msg) {
+                  e.preventDefault();
+                  errBox.textContent = msg;
+                  errBox.hidden = false;
+                  errBox.style.display = 'block';
+                }
+              });
+            })();
+          </script>
+        </section>
+      <% } %>
+
+      <!-- Role-Appropriate Action Area -->
+      <% if (typeof canManageTask !== 'undefined' && canManageTask) { %>
+        <div class="ws-grid-2">
+          <section class="ws-td-section">
+            <div class="ws-td-section-head"><h2>Edit Task Priority &amp; Deadline</h2></div>
+            <form method="post" action="<%= wsBasePath %>/work/tasks/<%= task.id %>/edit" class="ws-form-grid">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <label class="ws-field"><span>Priority</span>
+                <select name="priority">
+                  <% (priorities || ['Low','Medium','High','Critical']).forEach((pr) => { %><option value="<%= pr %>" <%= task.priority === pr ? 'selected' : '' %>><%= pr %></option><% }) %>
+                </select>
+              </label>
+              <label class="ws-field"><span>Deadline</span><input type="date" name="dueDate" value="<%= task.dueDate || '' %>"></label>
+              <label class="ws-field" style="grid-column:1 / -1;"><span>Instructions / Description</span><textarea name="description" rows="2"><%= task.description || '' %></textarea></label>
+              <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Update Task</button></div>
+            </form>
+          </section>
+
+          <section class="ws-td-section">
+            <div class="ws-td-section-head"><h2>Reassign Task</h2></div>
+            <form method="post" action="<%= wsBasePath %>/work/tasks/<%= task.id %>/reassign" class="ws-form-grid">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <label class="ws-field"><span>New Assignee *</span>
+                <select name="toUserId" required data-searchable="true" data-search-placeholder="Search project member...">
+                  <option value="">Select project member...</option>
+                  <% (projectMembers || []).forEach((m) => { %><option value="<%= m.id %>" <%= task.assigneeUserId === m.id ? 'selected' : '' %>><%= m.fullName %> (@<%= m.username %>)</option><% }) %>
+                </select>
+              </label>
+              <label class="ws-field"><span>Reason</span><input type="text" name="reason" placeholder="Workload balance / leave coverage"></label>
+              <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Reassign Task</button></div>
+            </form>
+          </section>
+        </div>
+      <% } %>
+
+      <!-- 4B. Dedicated Reviewer Workspace (Never shows Assignee Submit Form) -->
+      <% if (taskCaps.canReview) { %>
+        <section class="ws-td-section" id="wsReviewWorkspace" style="border-color:#bde0ee;background:linear-gradient(180deg,#ffffff 0%,#f4f9fb 100%);">
+          <div class="ws-td-section-head">
+            <h2>Submission Review Workspace</h2>
+            <span class="ws-badge is-info"><%= task.status %></span>
+          </div>
+          <% const hasSubmittedEvidence = Boolean((typeof deliverables !== 'undefined' && deliverables.length) || task.prUrl || task.githubRepoUrl || task.submissionUrl); %>
+          <% if (!hasSubmittedEvidence) { %>
+            <div class="ws-alert" style="margin-bottom:14px;background:#fff8eb;border:1px solid #fde68a;color:#92400e;">
+              <strong>Awaiting Assignee Submission:</strong> No deliverable files or repository/PR links have been submitted by the assignee yet.
+            </div>
+          <% } else { %>
+            <div class="ws-kv-grid" style="margin-bottom:14px;">
+              <div><span>GitHub Repository</span><strong><% if (task.githubRepoUrl) { %><a href="<%= task.githubRepoUrl %>" target="_blank" rel="noopener"><%= task.githubRepoUrl %></a><% } else { %>—<% } %></strong></div>
+              <div><span>Pull Request</span><strong><% if (task.prUrl) { %><a href="<%= task.prUrl %>" target="_blank" rel="noopener"><%= task.prUrl %></a><% } else { %>—<% } %></strong></div>
+              <div><span>Branch / Demo URL</span><strong><% if (task.submissionUrl) { %><a href="<%= task.submissionUrl %>" target="_blank" rel="noopener"><%= task.submissionUrl %></a><% } else { %>—<% } %></strong></div>
+              <div><span>Latest Submission</span><strong><%= deliverables && deliverables.length ? new Date(deliverables[0].createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—' %></strong></div>
+            </div>
+          <% } %>
+
+          <div class="ws-td-section-head" style="margin-top:6px;"><h2>Reviewer Decision &amp; Actions</h2></div>
+          <div class="ws-grid-2">
+            <% if (taskCaps.canApprove) { %>
+              <% if (hasSubmittedEvidence) { %>
+                <form method="post" action="<%= wsBasePath %>/work/tasks/<%= task.id %>/status" class="ws-form-grid" style="padding:12px;border:1px solid #cbeedd;border-radius:12px;background:#f5fdf9;">
+                  <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                  <input type="hidden" name="status" value="Approved">
+                  <label class="ws-field" style="grid-column:1 / -1;">
+                    <span>Approval Note (Optional)</span>
+                    <input type="text" name="reviewFeedback" placeholder="Approved after verifying deliverable &amp; acceptance criteria">
+                  </label>
+                  <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary"><i class="bi bi-check2-circle"></i> Approve Submission</button></div>
+                </form>
+              <% } else { %>
+                <div style="padding:12px;border:1px dashed #cbd5e1;border-radius:12px;background:#f8fafc;display:grid;gap:8px;align-content:center;">
+                  <strong style="font-size:13px;color:#475569;"><i class="bi bi-shield-lock"></i> Approval Locked</strong>
+                  <small class="ws-muted">Valid submission evidence (deliverable file or repository/PR/demo URL) is required before approving or completing this task. Use <strong>Request Revision</strong> instead.</small>
+                  <div><button type="button" class="ws-btn ws-btn-sm ws-btn-secondary" disabled>Approve Submission</button></div>
+                </div>
+              <% } %>
+            <% } %>
+            <form method="post" action="<%= wsBasePath %>/work/tasks/<%= task.id %>/status" class="ws-form-grid" style="padding:12px;border:1px solid #fad3df;border-radius:12px;background:#fff8fa;">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <input type="hidden" name="status" value="Revision Required">
+              <label class="ws-field" style="grid-column:1 / -1;">
+                <span>Revision Feedback (Mandatory) *</span>
+                <textarea name="reviewFeedback" rows="2" required placeholder="Explain exact changes required before resubmission..."></textarea>
+              </label>
+              <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-secondary"><i class="bi bi-arrow-counterclockwise"></i> Request Revision</button></div>
+            </form>
+          </div>
+        </section>
+      <% } else if (isAssignee) { %>
+        <section class="ws-td-section">
+          <div class="ws-td-section-head">
+            <h2>Workflow Actions</h2>
+            <span class="ws-chip"><%= task.status %></span>
+          </div>
+          <p class="ws-muted" style="margin:0 0 12px;font-size:12.5px;">Independent Reviewer: <strong><%= task.reviewer ? task.reviewer.fullName : 'Pending Assignment' %></strong> · Task progress is calculated automatically.</p>
+
+          <% if (task.status === 'To Do') { %>
+            <form method="post" action="<%= wsBasePath %>/work/tasks/<%= task.id %>/status" class="ws-inline-form">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <input type="hidden" name="status" value="In Progress">
+              <button type="submit" class="ws-btn ws-btn-primary"><i class="bi bi-play-fill"></i> Start Task</button>
+            </form>
+          <% } else if (task.status === 'In Progress') { %>
+            <div class="ws-inline-actions" style="flex-wrap:wrap;gap:12px;align-items:flex-start;">
+              <a href="#wsSubmissionWorkspace" class="ws-btn ws-btn-primary"><i class="bi bi-cloud-arrow-up"></i> Submit for Review</a>
+              <form method="post" action="<%= wsBasePath %>/work/tasks/<%= task.id %>/status" class="ws-inline-form">
+                <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                <input type="hidden" name="status" value="Blocked">
+                <input type="text" name="blockedReason" required placeholder="Mandatory blocker reason..." style="min-width:220px;">
+                <button type="submit" class="ws-btn ws-btn-secondary"><i class="bi bi-exclamation-octagon"></i> Report Blocker</button>
+              </form>
+            </div>
+          <% } else if (taskCaps.isAwaitingReviewAssignee) { %>
+            <div class="ws-alert ws-alert-success" style="margin:0;"><strong>Submitted – Awaiting Reviewer Decision:</strong> Your submission is currently under review. Duplicate submissions and manual status changes are locked until the reviewer responds.</div>
+          <% } else if (task.status === 'Revision Required') { %>
+            <div class="ws-alert ws-alert-error" style="margin-bottom:10px;"><strong>Revision Requested:</strong> <%= task.reviewFeedback || 'See reviewer notes below.' %></div>
+            <a href="#wsSubmissionWorkspace" class="ws-btn ws-btn-primary"><i class="bi bi-arrow-repeat"></i> Resubmit for Review</a>
+          <% } else if (task.status === 'Blocked') { %>
+            <div class="ws-alert ws-alert-error" style="margin-bottom:10px;"><strong>Blocker Reported:</strong> <%= task.blockedReason || 'Blocked' %></div>
+            <form method="post" action="<%= wsBasePath %>/work/tasks/<%= task.id %>/status" class="ws-inline-form">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <input type="hidden" name="status" value="In Progress">
+              <button type="submit" class="ws-btn ws-btn-primary"><i class="bi bi-play-circle"></i> Resume Task</button>
+            </form>
+          <% } else if (['Approved', 'Completed'].includes(task.status)) { %>
+            <div class="ws-alert ws-alert-success" style="margin:0;"><strong>Final Status: <%= task.status %></strong> — This task has been finalized by the authorized reviewer.</div>
+          <% } %>
+        </section>
+      <% } %>
+
+      <!-- 5. Review & Activity -->
+      <section class="ws-td-section">
+        <div class="ws-td-section-head"><h2>Review Feedback &amp; Submission Version History (<%= typeof deliverables !== 'undefined' ? deliverables.length : 0 %>)</h2></div>
+        <% if (task.reviewFeedback) { %>
+          <div class="ws-alert ws-alert-success" style="margin-bottom:14px;"><strong>Latest Reviewer Feedback:</strong> <%= task.reviewFeedback %></div>
+        <% } %>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Version</th><th>Type</th><th>Link / File</th><th>Notes</th><th>Status</th><th>Submitted At</th></tr></thead>
+            <tbody>
+              <% if (typeof deliverables === 'undefined' || !deliverables.length) { %><tr><td colspan="6" class="ws-empty">No submissions recorded yet.</td></tr><% } %>
+              <% (typeof deliverables !== 'undefined' ? deliverables : []).forEach((d, idx) => { %>
+                <tr>
+                  <td><strong>v<%= deliverables.length - idx %></strong></td>
+                  <td><%= d.deliverableType %></td>
+                  <td>
+                    <% if (d.fileName) { %><a href="<%= wsBasePath %>/work/deliverables/<%= d.id %>/download"><%= d.fileName %></a><% } %>
+                    <% if (d.externalUrl) { %><a href="<%= d.externalUrl %>" target="_blank" rel="noopener"><%= d.externalUrl %></a><% } %>
+                  </td>
+                  <td><%= d.reviewNote || '—' %></td>
+                  <td><span class="ws-badge is-info"><%= d.status %></span></td>
+                  <td><%= new Date(d.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="ws-grid-2">
+        <section class="ws-td-section">
+          <div class="ws-td-section-head"><h2>Checklist</h2></div>
+          <form method="post" action="<%= wsBasePath %>/work/tasks/<%= task.id %>/checklist" class="ws-filter-bar" style="margin-bottom:14px;">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <input type="text" name="label" required placeholder="Add checklist item...">
+            <button type="submit" class="ws-btn ws-btn-secondary">Add</button>
+          </form>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <tbody>
+                <% if (!task.checklists.length) { %><tr><td class="ws-empty">No checklist items yet.</td></tr><% } %>
+                <% task.checklists.forEach((item) => { %>
+                  <tr>
+                    <td>
+                      <form method="post" action="<%= wsBasePath %>/work/tasks/<%= task.id %>/checklist/<%= item.id %>/toggle" class="ws-inline-form">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <button type="submit" class="ws-btn ws-btn-sm <%= item.isCompleted ? 'ws-btn-primary' : 'ws-btn-secondary' %>">
+                          <%= item.isCompleted ? 'Done' : 'Mark Done' %>
+                        </button>
+                        <span style="<%= item.isCompleted ? 'text-decoration:line-through;opacity:0.7;' : '' %>"><%= item.label %></span>
+                      </form>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="ws-td-section">
+          <div class="ws-td-section-head"><h2>Comments &amp; @Mentions</h2></div>
+          <form method="post" action="<%= wsBasePath %>/work/tasks/<%= task.id %>/comments" class="ws-filter-bar" style="margin-bottom:14px;">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <input type="text" name="body" required placeholder="Write a comment or @mention..." style="flex:1;min-width:220px;">
+            <button type="submit" class="ws-btn ws-btn-primary">Post</button>
+          </form>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <tbody>
+                <% if (!task.comments.length) { %><tr><td class="ws-empty">No comments yet.</td></tr><% } %>
+                <% task.comments.forEach((c) => { %>
+                  <tr><td><strong><%= c.author ? c.author.fullName : 'User' %></strong> <small class="ws-muted">(<%= new Date(c.createdAt).toLocaleString() %>)</small><br><%= c.body %></td></tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

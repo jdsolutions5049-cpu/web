@@ -1,0 +1,37 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'HR Performance & Accountability', breadcrumb: 'Governance / HR Accountability' }) %>
+    <div class="ws-content">
+      <section class="ws-stat-grid">
+        <article class="ws-stat-card"><span>HR Team Size</span><strong><%= rows.length %></strong></article>
+        <article class="ws-stat-card"><span>Pending Intern Approvals</span><strong><%= pendingInternApprovals %></strong></article>
+        <article class="ws-stat-card"><span>Pending Employee Approvals</span><strong><%= pendingEmployeeApprovals %></strong></article>
+      </section>
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Individual HR Accountability Metrics</h2><p>Transparent operational metrics without opaque scoring formulas.</p></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>HR Member</th><th>Assigned</th><th>Completed</th><th>Pending</th><th>Overdue</th><th>Candidates (Selected)</th><th>Leaves Handled</th><th>Audit Events</th></tr></thead>
+            <tbody>
+              <% rows.forEach((r) => { %>
+                <tr>
+                  <td><a href="<%= wsBasePath %>/admin/users/<%= r.user.id %>"><strong><%= r.user.fullName %></strong></a></td>
+                  <td><%= r.assignedTasks %></td>
+                  <td><%= r.completedTasks %></td>
+                  <td><%= r.pendingTasks %></td>
+                  <td><%= r.overdueTasks %></td>
+                  <td><%= r.candidatesCreated %> (<%= r.selectedCandidates %>)</td>
+                  <td><%= r.leavesHandled %></td>
+                  <td><%= r.auditsCount %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

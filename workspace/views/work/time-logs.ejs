@@ -1,0 +1,77 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div><span class="ws-eyebrow">Workforce</span><h1>Task Time Logs</h1></div>
+    </header>
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Log Task Time</h2></div>
+        <form method="post" action="<%= wsBasePath %>/work/time-logs" class="ws-form-grid">
+          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+          <div><label>Task *</label><select name="taskId" required><% tasks.forEach((t) => { %><option value="<%= t.id %>"><%= t.taskCode %> - <%= t.title %></option><% }) %></select></div>
+          <div><label>Date *</label><input type="date" name="logDate" value="<%= today %>" required></div>
+          <div><label>Duration (minutes) *</label><input type="number" name="durationMinutes" min="1" max="1440" value="60" required></div>
+          <div><label>Work Note *</label><input type="text" name="workNote" required placeholder="Implemented API endpoint and unit test"></div>
+          <div><button type="submit" class="ws-btn ws-btn-primary">Log Time</button></div>
+        </form>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>My Time Logs</h2><p>Approved records are locked and cannot be silently modified.</p></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Date</th><th>Task</th><th>Minutes</th><th>Note</th><th>Status</th></tr></thead>
+            <tbody>
+              <% myLogs.forEach((l) => { %>
+                <tr>
+                  <td><code><%= l.logDate %></code></td>
+                  <td><%= l.task ? `${l.task.taskCode} - ${l.task.title}` : '—' %></td>
+                  <td><%= l.durationMinutes %>m</td>
+                  <td><%= l.workNote %></td>
+                  <td><span class="ws-chip"><%= l.status %></span></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <% if (canApprove && allLogs.length) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Team Time Log Review</h2></div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>User</th><th>Date</th><th>Task</th><th>Minutes</th><th>Status</th><th>Decision</th></tr></thead>
+              <tbody>
+                <% allLogs.forEach((l) => { %>
+                  <tr>
+                    <td><%= l.user ? l.user.fullName : '—' %></td>
+                    <td><code><%= l.logDate %></code></td>
+                    <td><%= l.task ? l.task.taskCode : '—' %></td>
+                    <td><%= l.durationMinutes %>m</td>
+                    <td><span class="ws-chip"><%= l.status %></span></td>
+                    <td>
+                      <form method="post" action="<%= wsBasePath %>/work/time-logs/<%= l.id %>/decide" class="ws-inline-form">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <input type="text" name="correctionNote" placeholder="Note (if correcting)" style="width:130px;">
+                        <button type="submit" name="status" value="Approved" class="ws-btn ws-btn-sm ws-btn-primary">Approve</button>
+                        <button type="submit" name="status" value="Corrected" class="ws-btn ws-btn-sm ws-btn-secondary">Correct</button>
+                      </form>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

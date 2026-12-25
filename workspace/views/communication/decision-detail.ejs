@@ -1,0 +1,87 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: decision.title, breadcrumb: `Decision Register / ${decision.decisionCode}` }) %>
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div>
+            <h2><code><%= decision.decisionCode %></code> · <%= decision.title %></h2>
+            <p><%= decision.statement || 'Recorded decision in the company governance register.' %></p>
+          </div>
+          <div class="ws-inline-actions">
+            <span class="ws-badge is-<%= decision.status === 'Active' ? 'success' : (decision.status === 'Superseded' ? 'warn' : 'neutral') %>"><%= decision.status %></span>
+            <a href="<%= wsBasePath %>/decisions" class="ws-btn ws-btn-sm ws-btn-ghost">Back to Register</a>
+          </div>
+        </div>
+
+        <div class="ws-kv-grid" style="margin-bottom:18px;">
+          <div><span>Scope</span><strong><%= decision.scopeType %></strong></div>
+          <div><span>Decision Owner</span><strong><%= decision.owner ? decision.owner.fullName : '—' %></strong></div>
+          <div><span>Decision Date</span><strong><%= formatIstTimestamp(decision.decisionAt || decision.createdAt) %></strong></div>
+          <div><span>Effective Date</span><strong><%= decision.effectiveDate || 'Immediate / Unspecified' %></strong></div>
+          <div><span>Project</span><strong><% if (decision.project) { %><a href="<%= wsBasePath %>/admin/projects/<%= decision.project.id %>"><%= decision.project.projectCode %> · <%= decision.project.name %></a><% } else { %>—<% } %></strong></div>
+          <div><span>Related Meeting</span><strong><% if (decision.meeting) { %><a href="<%= wsBasePath %>/meetings/<%= decision.meeting.id %>"><%= decision.meeting.title %></a><% } else { %>—<% } %></strong></div>
+        </div>
+
+        <div class="ws-grid-2">
+          <div>
+            <h3 class="ws-eyebrow">Final Decision</h3>
+            <p style="white-space:pre-wrap;"><%= decision.decisionText %></p>
+            <h3 class="ws-eyebrow" style="margin-top:14px;">Reason / Rationale</h3>
+            <p style="white-space:pre-wrap;"><%= decision.rationale || '—' %></p>
+            <h3 class="ws-eyebrow" style="margin-top:14px;">Follow-up Actions</h3>
+            <p style="white-space:pre-wrap;"><%= decision.followUpActions || '—' %></p>
+          </div>
+          <div>
+            <h3 class="ws-eyebrow">Context / Problem</h3>
+            <p style="white-space:pre-wrap;"><%= decision.contextProblem || '—' %></p>
+            <h3 class="ws-eyebrow" style="margin-top:14px;">Options Considered</h3>
+            <p style="white-space:pre-wrap;"><%= decision.optionsConsidered || '—' %></p>
+            <h3 class="ws-eyebrow" style="margin-top:14px;">Affected People &amp; Links</h3>
+            <p><%= decision.affectedPeople || '—' %><% if (decision.referenceLinks) { %><br><small><%= decision.referenceLinks %></small><% } %></p>
+            <% if (decision.supersededBy) { %>
+              <div class="ws-alert ws-alert-warn" style="margin-top:12px;">Superseded by <a href="<%= wsBasePath %>/decisions/<%= decision.supersededBy.id %>"><code><%= decision.supersededBy.decisionCode %></code> · <%= decision.supersededBy.title %></a></div>
+            <% } %>
+            <% if (supersedes && supersedes.length) { %>
+              <div class="ws-alert ws-alert-success" style="margin-top:12px;">Supersedes: <% supersedes.forEach((s) => { %><a href="<%= wsBasePath %>/decisions/<%= s.id %>"><code><%= s.decisionCode %></code></a> <% }) %></div>
+            <% } %>
+          </div>
+        </div>
+
+        <% if (canManage) { %>
+          <form method="post" action="<%= wsBasePath %>/decisions/<%= decision.id %>/status" class="ws-inline-form" style="margin-top:18px; padding-top:14px; border-top:1px solid var(--ws-line);">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <select name="status">
+              <option value="Active" <%= decision.status === 'Active' ? 'selected' : '' %>>Active</option>
+              <option value="Superseded" <%= decision.status === 'Superseded' ? 'selected' : '' %>>Superseded</option>
+              <option value="Withdrawn" <%= decision.status === 'Withdrawn' ? 'selected' : '' %>>Withdrawn</option>
+            </select>
+            <input type="text" name="reason" placeholder="Reason for status change..." style="min-width:240px;">
+            <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Update Lifecycle</button>
+          </form>
+        <% } %>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><div><h2>Decision Audit History</h2></div></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Time (IST)</th><th>Actor</th><th>Action</th><th>Reason</th></tr></thead>
+            <tbody>
+              <% history.forEach((h) => { %>
+                <tr><td><small><%= formatIstTimestamp(h.createdAt) %></small></td><td><%= h.actorName || 'System' %></td><td><code><%= h.action %></code></td><td><%= h.reason || '—' %></td></tr>
+              <% }) %>
+              <% if (!history.length) { %><tr><td colspan="4" class="ws-empty">No history events recorded.</td></tr><% } %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

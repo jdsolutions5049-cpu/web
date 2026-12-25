@@ -1,0 +1,68 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div><span class="ws-eyebrow">Capabilities</span><h1>Skill Matrix</h1></div>
+    </header>
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Add My Skill</h2></div>
+        <form method="post" action="<%= wsBasePath %>/ops/skills" class="ws-form-grid">
+          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+          <div><label>Skill Name *</label><input type="text" name="skillName" required placeholder="Node.js / MySQL / React"></div>
+          <div><label>Category</label><input type="text" name="category" value="Technical"></div>
+          <div><label>Proficiency</label><select name="proficiency"><option>Beginner</option><option selected>Intermediate</option><option>Advanced</option><option>Expert</option></select></div>
+          <div><label>Experience (months)</label><input type="number" name="experienceMonths" min="0" value="12"></div>
+          <div><label>Evidence URL</label><input type="url" name="evidenceUrl" placeholder="https://github.com/..."></div>
+          <div><button type="submit" class="ws-btn ws-btn-primary">Add Skill</button></div>
+        </form>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>My Skills</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Skill</th><th>Category</th><th>Proficiency</th><th>Experience</th><th>Verification</th></tr></thead>
+            <tbody>
+              <% mySkills.forEach((s) => { %>
+                <tr><td><strong><%= s.skillName %></strong></td><td><%= s.category %></td><td><%= s.proficiency %></td><td><%= s.experienceMonths %> mo</td><td><span class="ws-chip"><%= s.verificationStatus %></span></td></tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <% if (canVerify && allSkills.length) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Verify Team Skills</h2></div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>User</th><th>Skill</th><th>Proficiency</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>
+                <% allSkills.forEach((s) => { %>
+                  <tr>
+                    <td><%= s.user ? s.user.fullName : '—' %></td>
+                    <td><%= s.skillName %></td>
+                    <td><%= s.proficiency %></td>
+                    <td><%= s.verificationStatus %></td>
+                    <td>
+                      <% if (s.verificationStatus === 'Pending') { %>
+                        <form method="post" action="<%= wsBasePath %>/ops/skills/<%= s.id %>/verify"><input type="hidden" name="_csrf" value="<%= wsCsrfToken %>"><button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Verify</button></form>
+                      <% } else { %>Verified<% } %>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

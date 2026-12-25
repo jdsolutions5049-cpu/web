@@ -1,0 +1,37 @@
+<%- include('../partials/header') %>
+<main class="ws-auth-shell">
+  <section class="ws-auth-card" style="width:min(520px,100%);">
+    <div class="ws-auth-brand">
+      <div class="ws-brand-mark">JD</div>
+      <div>
+        <span>Jay Dynamic Solutions Pvt. Ltd.</span>
+        <small>Certificate Verification Portal</small>
+      </div>
+    </div>
+
+    <h1>Verify Internship Certificate</h1>
+    <p class="ws-auth-subtitle">Enter a certificate verification ID (e.g. JDSV-...) to confirm authenticity.</p>
+
+    <form method="get" action="<%= wsBasePath %>/verify" class="ws-filter-bar" style="margin-bottom:20px;">
+      <input type="text" name="code" value="<%= code %>" placeholder="JDSV-XXXXXXXXXXXX" required style="flex:1;">
+      <button type="submit" class="ws-btn ws-btn-primary">Verify</button>
+    </form>
+
+    <% if (code && cert) { %>
+      <div class="ws-alert ws-alert-success">
+        <strong><%= cert.status === 'Issued' ? 'Valid Certificate' : 'Certificate Revoked' %></strong>
+      </div>
+      <div class="ws-kv-grid">
+        <div><span>Certificate #</span><strong><%= cert.certificateNumber %></strong></div>
+        <div><span>Intern Name</span><strong><%= cert.internName %></strong></div>
+        <div><span>Domain</span><strong><%= cert.domainName %></strong></div>
+        <div><span>Duration</span><strong><%= cert.startDate %> → <%= cert.endDate %></strong></div>
+        <div><span>Issue Date</span><strong><%= cert.issueDate %></strong></div>
+        <div><span>Status</span><strong><%= cert.status %></strong></div>
+      </div>
+    <% } else if (code) { %>
+      <div class="ws-alert ws-alert-error">No certificate found matching verification ID <code><%= code %></code>.</div>
+    <% } %>
+  </section>
+</main>
+<%- include('../partials/footer') %>

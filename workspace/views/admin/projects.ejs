@@ -1,0 +1,247 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'Projects Portfolio', breadcrumb: 'Projects / Portfolio & Control' }) %>
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-hero-band">
+        <div>
+          <h2>Projects Portfolio</h2>
+          <p>Executive project intelligence across <%= kpis.total %> project(s) — lifecycle status, health, and task progress.</p>
+        </div>
+        <div class="ws-inline-actions">
+          <a href="<%= wsBasePath %>/admin/projects/workload" class="ws-btn ws-btn-sm ws-btn-secondary"><i class="bi bi-person-workspace"></i> PM Workload</a>
+          <button type="button" class="ws-btn ws-btn-sm ws-btn-primary" id="openCreateProjectBtn"><i class="bi bi-plus-lg"></i> Create Project</button>
+        </div>
+      </section>
+
+      <section class="ws-kpi-asymmetric" aria-label="Project Portfolio Summary">
+        <article class="ws-stat-card"><span>Total Portfolio</span><strong><%= kpis.total %></strong><small class="ws-stat-sub"><%= kpis.planning %> planning · <%= kpis.completed %> completed · <%= kpis.onHold %> on hold</small></article>
+        <article class="ws-stat-card"><span>Active Projects</span><strong><%= kpis.active %></strong><small class="ws-stat-sub">In Progress &amp; Under Review</small></article>
+        <article class="ws-stat-card <%= (kpis.delayed + kpis.atRisk) > 0 ? 'ws-attention-card' : '' %>"><span>Delayed / At Risk</span><strong><%= kpis.delayed %> / <%= kpis.atRisk %></strong><small class="ws-stat-sub">Projects needing schedule or risk intervention</small></article>
+        <article class="ws-stat-card"><span>Needs PM Assignment</span><strong><%= kpis.needsPm %></strong><small class="ws-stat-sub">Projects without an assigned Project Manager</small></article>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div>
+            <h2>Company Projects (<%= totalCount %>)</h2>
+            <p>Single canonical entry point for creating, filtering, and governing all company projects.</p>
+          </div>
+        </div>
+
+        <form method="get" action="<%= wsBasePath %>/admin/projects" class="ws-filter-bar" style="margin-bottom:16px;">
+          <input type="text" name="q" value="<%= filters.q %>" placeholder="Code or project name..." aria-label="Search projects">
+          <select name="pmId" aria-label="Filter by PM">
+            <option value="">All Project Managers</option>
+            <option value="unassigned" <%= filters.pmId === 'unassigned' ? 'selected' : '' %>>Needs PM Assignment</option>
+            <% pms.forEach((pm) => { %><option value="<%= pm.id %>" <%= String(filters.pmId) === String(pm.id) ? 'selected' : '' %>><%= pm.fullName %></option><% }) %>
+          </select>
+          <select name="status" aria-label="Filter by status">
+            <option value="">All Statuses</option>
+            <% ['Planning','In Progress','Under Review','On Hold','Completed','Closed'].forEach((s) => { %>
+              <option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= s %></option>
+            <% }) %>
+          </select>
+          <select name="health" aria-label="Filter by health">
+            <option value="">All Health</option>
+            <% ['On Track','At Risk','Delayed','Needs PM Assignment','On Hold','Completed','Closed'].forEach((h) => { %>
+              <option value="<%= h %>" <%= filters.health === h ? 'selected' : '' %>><%= h %></option>
+            <% }) %>
+          </select>
+          <select name="priority" aria-label="Filter by priority">
+            <option value="">All Priorities</option>
+            <% ['Low','Medium','High','Critical'].forEach((pr) => { %>
+              <option value="<%= pr %>" <%= filters.priority === pr ? 'selected' : '' %>><%= pr %></option>
+            <% }) %>
+          </select>
+          <select name="clientId" aria-label="Filter by client">
+            <option value="">All Clients</option>
+            <% clients.forEach((c) => { %><option value="<%= c.id %>" <%= filters.clientId === c.id ? 'selected' : '' %>><%= c.companyName %></option><% }) %>
+          </select>
+          <input type="date" name="dueFrom" value="<%= filters.dueFrom %>" title="Deadline from">
+          <input type="date" name="dueTo" value="<%= filters.dueTo %>" title="Deadline to">
+          <select name="sort" aria-label="Sort">
+            <option value="newest" <%= filters.sort === 'newest' ? 'selected' : '' %>>Newest</option>
+            <option value="deadline_asc" <%= filters.sort === 'deadline_asc' ? 'selected' : '' %>>Deadline Soonest</option>
+            <option value="updated_desc" <%= filters.sort === 'updated_desc' ? 'selected' : '' %>>Recently Updated</option>
+            <option value="name_asc" <%= filters.sort === 'name_asc' ? 'selected' : '' %>>Name A–Z</option>
+          </select>
+          <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Apply</button>
+          <a href="<%= wsBasePath %>/admin/projects" class="ws-btn ws-btn-sm ws-btn-ghost">Reset</a>
+        </form>
+
+        <% if (!projects.length) { %>
+          <div class="ws-empty-box">
+            <strong>No projects match your filters.</strong>
+            <p>Click <strong>Create Project</strong> above to launch a project, or reset filters to view all projects.</p>
+          </div>
+        <% } else { %>
+          <div class="ws-table-wrap">
+            <table class="ws-table ws-table-portfolio">
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Project Name</th>
+                  <th>Client Organization / Contact</th>
+                  <th>Project Manager</th>
+                  <th>Team</th>
+                  <th>Lifecycle Status</th>
+                  <th>Health</th>
+                  <th>Priority</th>
+                  <th>Task Completion</th>
+                  <th>Overdue</th>
+                  <th>Deadline</th>
+                  <th>Last Updated</th>
+                  <th>Control</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% projects.forEach((item) => { const p = item.project; %>
+                  <tr>
+                    <td><code><%= p.projectCode %></code></td>
+                    <td><a href="<%= wsBasePath %>/admin/projects/<%= p.id %>"><strong><%= p.name %></strong></a><br><small><%= p.category %></small></td>
+                    <td>
+                      <% if (p.client) { %>
+                        <strong><%= p.client.companyName %></strong>
+                        <% if (p.client.contactName) { %><br><small class="ws-muted">Contact: <%= p.client.contactName %></small><% } %>
+                      <% } else { %>
+                        Internal
+                      <% } %>
+                    </td>
+                    <td><%= p.projectManager ? p.projectManager.fullName : 'Needs PM Assignment' %></td>
+                    <td><%= item.memberCount %></td>
+                    <td><span class="ws-badge is-neutral"><%= p.status %></span></td>
+                    <td><span class="ws-badge is-<%= ['On Track','Completed'].includes(item.health) ? 'success' : (['At Risk','Needs PM Assignment'].includes(item.health) ? 'warn' : (item.health === 'Delayed' ? 'danger' : 'neutral')) %>"><%= item.health %></span></td>
+                    <td><%= p.priority %></td>
+                    <td><%= item.taskCount ? `${item.completedTaskCount}/${item.taskCount} (${item.progress.label})` : 'No tasks created yet' %></td>
+                    <td><%= item.overdueTaskCount %></td>
+                    <td><%= p.targetDate || '—' %></td>
+                    <td><small><%= formatIstTimestamp(p.updatedAt) %></small></td>
+                    <td><a href="<%= wsBasePath %>/admin/projects/<%= p.id %>" class="ws-btn ws-btn-sm ws-btn-primary">Open Control</a></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+          <% if (totalPages > 1) { %>
+            <div class="ws-pagination">
+              <% for (let pg = 1; pg <= totalPages; pg += 1) { %>
+                <a href="<%= wsBasePath %>/admin/projects?page=<%= pg %>&q=<%= encodeURIComponent(filters.q) %>&pmId=<%= encodeURIComponent(filters.pmId) %>&status=<%= encodeURIComponent(filters.status) %>&health=<%= encodeURIComponent(filters.health) %>&priority=<%= encodeURIComponent(filters.priority) %>&clientId=<%= filters.clientId || '' %>&sort=<%= encodeURIComponent(filters.sort) %>" class="ws-btn ws-btn-sm <%= pg === page ? 'ws-btn-primary' : 'ws-btn-ghost' %>"><%= pg %></a>
+              <% } %>
+            </div>
+          <% } %>
+        <% } %>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- Single Canonical Create Project Modal -->
+<div class="ws-modal-backdrop" id="createProjectModal" hidden>
+  <div class="ws-modal" style="width:min(780px, 100%);" role="dialog" aria-modal="true" aria-labelledby="cpModalTitle">
+    <div class="ws-modal-head">
+      <h3 id="cpModalTitle">Create Project</h3>
+      <button type="button" class="ws-btn ws-btn-sm ws-btn-ghost" data-close-overlay>Cancel</button>
+    </div>
+    <% if (!pms.length) { %>
+      <div class="ws-alert ws-alert-warn" style="margin-bottom:14px;">
+        <strong>No active Project Managers found.</strong> You can still save the project in Planning (<em>Needs PM Assignment</em>), or <a href="<%= wsBasePath %>/admin/users" style="text-decoration:underline;">assign a Project Manager role first</a>.
+      </div>
+    <% } %>
+    <form method="post" action="<%= wsBasePath %>/admin/projects?_csrf=<%= encodeURIComponent(wsCsrfToken) %>" class="ws-form" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+
+      <h4 class="ws-eyebrow">A. Basic Information</h4>
+      <div class="ws-form-grid">
+        <div class="ws-field"><label for="cpName">Project Name *</label><input id="cpName" type="text" name="name" required placeholder="Enterprise Portal Revamp"></div>
+        <div class="ws-field"><label for="cpCat">Category</label><select id="cpCat" name="category"><% categories.forEach((cat) => { %><option value="<%= cat %>"><%= cat %></option><% }) %></select></div>
+        <div class="ws-field"><label for="cpScope">Project Type</label><select id="cpScope" name="projectScope"><option value="Internal">Internal Project</option><option value="Client">Client Project</option></select></div>
+        <div class="ws-field"><label for="cpClientId">Existing Client</label><select id="cpClientId" name="clientId"><option value="">None / Use New Client Name</option><% clients.forEach((c) => { %><option value="<%= c.id %>"><%= c.companyName %></option><% }) %></select></div>
+        <div class="ws-field"><label for="cpDept">Department</label><select id="cpDept" name="departmentId"><option value="">All / Cross-Department</option><% (departments || []).forEach((d) => { %><option value="<%= d.id %>"><%= d.name %> (<%= d.code %>)</option><% }) %></select></div>
+        <div class="ws-field"><label for="cpClientName">Or New Client Name</label><input id="cpClientName" type="text" name="clientName" placeholder="Create new client if not listed"></div>
+        <div class="ws-field" style="grid-column:1 / -1;"><label for="cpDesc">Description</label><textarea id="cpDesc" name="description" rows="2" placeholder="Project objectives and context..."></textarea></div>
+      </div>
+
+      <h4 class="ws-eyebrow" style="margin-top:8px;">B. Ownership &amp; Planning</h4>
+      <div class="ws-form-grid">
+        <div class="ws-field">
+          <label for="cpPm">Project Manager</label>
+          <select id="cpPm" name="projectManagerId">
+            <option value="">Unassigned (Save as Needs PM Assignment)</option>
+            <% pms.forEach((pm) => { %><option value="<%= pm.id %>"><%= pm.fullName %> (@<%= pm.username %>)</option><% }) %>
+          </select>
+          <span class="ws-help">Only active users with the <code>project_manager</code> role appear here.</span>
+        </div>
+        <div class="ws-field"><label for="cpPri">Priority</label><select id="cpPri" name="priority"><option value="Low">Low</option><option value="Medium" selected>Medium</option><option value="High">High</option><option value="Critical">Critical</option></select></div>
+        <div class="ws-field"><label for="cpStatus">Initial Status</label><select id="cpStatus" name="status"><option value="Planning" selected>Planning</option><option value="In Progress">In Progress (requires PM)</option><option value="Under Review">Under Review (requires PM)</option><option value="On Hold">On Hold</option></select></div>
+        <div class="ws-field"><label for="cpStart">Start Date</label><input id="cpStart" type="date" name="startDate"></div>
+        <div class="ws-field"><label for="cpTarget">Deadline</label><input id="cpTarget" type="date" name="targetDate"></div>
+        <div class="ws-field"><label for="cpApprovedScope">Approved Scope</label><input id="cpApprovedScope" type="text" name="approvedScope" placeholder="Core modules &amp; deliverables"></div>
+      </div>
+
+      <h4 class="ws-eyebrow" style="margin-top:8px;">C. Initial Team</h4>
+      <div class="ws-form-grid">
+        <div class="ws-field"><label for="cpTl">Team Lead (optional)</label><select id="cpTl" name="teamLeadId"><option value="">—</option><% teamLeads.forEach((tl) => { %><option value="<%= tl.id %>"><%= tl.fullName %> (@<%= tl.username %>)</option><% }) %></select></div>
+        <div class="ws-field" style="grid-column:1 / -1;">
+          <label for="cpMemberSearch">Select Eligible Employees &amp; Interns</label>
+          <input type="search" id="cpMemberSearch" placeholder="Search contributors by name or username..." style="margin-bottom:6px;">
+          <div id="cpMemberChips" class="ws-chip-row" style="margin-bottom:6px;"></div>
+          <div id="cpMemberList" class="ws-user-picker">
+            <% eligibleContributors.forEach((u) => { %>
+              <label class="ws-user-option">
+                <input type="checkbox" name="memberUserIds" value="<%= u.id %>" data-label="<%= u.fullName %>">
+                <span><strong><%= u.fullName %></strong> <small>@<%= u.username %></small></span>
+              </label>
+            <% }) %>
+          </div>
+        </div>
+      </div>
+
+      <h4 class="ws-eyebrow" style="margin-top:8px;">D. Technical Information</h4>
+      <div class="ws-form-grid">
+        <div class="ws-field"><label for="cpTech">Technology Stack</label><input id="cpTech" type="text" name="techStack" placeholder="Node.js, Express, MySQL, EJS"></div>
+        <div class="ws-field"><label for="cpGit">GitHub Repository URL</label><input id="cpGit" type="url" name="githubUrl" placeholder="https://github.com/org/repo"></div>
+        <div class="ws-field"><label>External Link Title</label><input type="text" name="externalLinkTitles" placeholder="e.g. Figma Design / Spec"></div>
+        <div class="ws-field"><label>External Link URL</label><input type="url" name="externalLinkUrls" placeholder="https://..."></div>
+      </div>
+
+      <h4 class="ws-eyebrow" style="margin-top:8px;">E. Official Project Documents (Optional)</h4>
+      <div class="ws-form-grid">
+        <div class="ws-field">
+          <label for="cpDocCat">Document Category</label>
+          <select id="cpDocCat" name="documentCategory">
+            <option value="Project Brief">Project Brief</option>
+            <option value="Business Requirements">Business Requirements</option>
+            <option value="SRS / Technical Specification">SRS / Technical Specification</option>
+            <option value="Scope and Deliverables">Scope and Deliverables</option>
+            <option value="Contract / Client Documents">Contract / Client Documents</option>
+            <option value="UI / Design References">UI / Design References</option>
+            <option value="Other Project Documents" selected>Other Project Documents</option>
+          </select>
+        </div>
+        <div class="ws-field">
+          <label for="cpDocVis">Visibility</label>
+          <select id="cpDocVis" name="documentVisibility">
+            <option value="AdminAndPM" selected>Super Admin &amp; Assigned PM</option>
+            <option value="ProjectTeam">Entire Project Team</option>
+          </select>
+        </div>
+        <div class="ws-field" style="grid-column:1 / -1;">
+          <label for="cpProjectDocs">Upload Files (Multiple allowed)</label>
+          <input id="cpProjectDocs" type="file" name="projectDocs" multiple accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.csv,.jpg,.jpeg,.png,.webp">
+          <span class="ws-help">Up to 10 files (15 MB each, 50 MB total). Allowed: PDF, PPT/PPTX, DOC/DOCX, XLS/XLSX, CSV, JPG/JPEG, PNG, WEBP.</span>
+        </div>
+      </div>
+
+      <div class="ws-inline-actions" style="margin-top:12px;">
+        <button type="submit" class="ws-btn ws-btn-primary">Create Project</button>
+        <button type="button" class="ws-btn ws-btn-ghost" data-close-overlay>Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+<%- include('../partials/footer') %>

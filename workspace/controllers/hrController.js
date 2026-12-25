@@ -1,15 +1,26 @@
+const path = require('path');
+const fs = require('fs');
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
 const {
   User,
   Role,
   UserRole,
+  Department,
+  Designation,
   Domain,
   Batch,
   Candidate,
+  CandidateInterview,
   Intern,
+  InternLifecycleEvent,
+  InternMentor,
   Employee,
+  Shift,
+  UserShiftAssignment,
   EmailDeliveryLog,
+  Notification,
+  Task,
 } = require('../models');
 const {
   generateInternCode,
@@ -19,11 +30,10 @@ const {
   generateTemporaryPassword,
 } = require('../services/idGenerator');
 const { hashPassword } = require('../services/passwordService');
-const {
-  sendInternWelcomeEmail,
-  sendEmployeeWelcomeEmail,
-} = require('../services/mailService');
+const { sendInternWelcomeEmail, sendInternMentorAssignedEmail } = require('../services/mailService');
+const { RESUME_DIR } = require('../middleware/upload');
 const { recordAuditEvent } = require('../services/auditService');
+const { computeTaskTrackingSummary } = require('../services/projectTrackingService');
 
 const TEMP_PASSWORD_TTL_HOURS = Number(process.env.TEMP_PASSWORD_TTL_HOURS) || 72;
 
@@ -39,7 +49,145 @@ const CANDIDATE_STATUSES = [
   'Joining Confirmed',
 ];
 
+const CANDIDATE_STAGE_TRANSITIONS = {
+  Applied: new Set(['Applied', 'Under Review', 'Aptitude Test', 'Technical Interview', 'HR Interview', 'Rejected']),
+  'Under Review': new Set(['Under Review', 'Aptitude Test', 'Technical Interview', 'HR Interview', 'Waitlisted', 'Rejected']),
+  'Aptitude Test': new Set(['Aptitude Test', 'Technical Interview', 'HR Interview', 'Selected', 'Waitlisted', 'Rejected']),
+  'Technical Interview': new Set(['Technical Interview', 'HR Interview', 'Selected', 'Waitlisted', 'Rejected']),
+  'HR Interview': new Set(['HR Interview', 'Selected', 'Waitlisted', 'Rejected']),
+  Waitlisted: new Set(['Waitlisted', 'Technical Interview', 'HR Interview', 'Selected', 'Rejected']),
+  Selected: new Set(['Selected', 'Joining Confirmed', 'Waitlisted', 'Rejected']),
+  'Joining Confirmed': new Set(['Joining Confirmed', 'Selected', 'Rejected']),
+  Rejected: new Set(['Rejected', 'Under Review']),
+};
+
+const computeDurationLabel = (joiningDate, endDate, fallbackLabel = null) => {
+  if (!joiningDate || !endDate) return fallbackLabel || null;
+  const start = new Date(`${joiningDate}T00:00:00Z`);
+  const end = new Date(`${endDate}T00:00:00Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return fallbackLabel || null;
+  const days = Math.round((end - start) / 86400000) + 1;
+  if (days >= 28) {
+    const months = Math.max(1, Math.round(days / 30));
+    return `${months} Month${months > 1 ? 's' : ''} (${days} days)`;
+  }
+  return `${days} Day${days > 1 ? 's' : ''}`;
+};
+
+const resolveCanonicalDesignation = async ({ designationId, positionTitle, fallbackTitle = null }) => {
+  if (designationId) {
+    const des = await Designation.findByPk(Number(designationId));
+    if (des) return { designationId: des.id, positionTitle: des.name };
+  }
+  const clean = String(positionTitle || fallbackTitle || '').trim().slice(0, 120) || null;
+  return { designationId: null, positionTitle: clean };
+};
+
+const notifyHrUsers = async (title, message, linkPath = '/hr/interns') => {
+  const hrUsers = await User.findAll({
+    where: { status: 'active' },
+    include: [{ model: Role, as: 'roles', where: { slug: 'hr' }, required: true, through: { attributes: [] } }],
+    attributes: ['id'],
+  });
+  if (!hrUsers.length) return;
+  const now = new Date();
+  await Notification.bulkCreate(
+    hrUsers.map((u) => ({
+      userId: u.id,
+      title: title.slice(0, 180),
+      message: message.slice(0, 500),
+      linkPath,
+      isRead: false,
+      createdAt: now,
+    }))
+  ).catch(() => {});
+};
+
+const validateActiveMentorUser = async (mentorUserId) => {
+  if (!mentorUserId) return null;
+  const mentor = await User.findOne({
+    where: { id: Number(mentorUserId), status: 'active' },
+    include: [
+      { model: Role, as: 'roles', required: false, through: { attributes: [] } },
+      {
+        model: Employee,
+        as: 'employeeProfile',
+        attributes: ['id', 'departmentId', 'departmentName', 'designation', 'positionTitle', 'employmentStatus', 'approvalStatus'],
+        required: false,
+      },
+    ],
+  });
+  const hasActiveEmployeeProfile = Boolean(
+    mentor?.employeeProfile && ['active', 'on_leave'].includes(mentor.employeeProfile.employmentStatus)
+  );
+  const hasEmployeeRole = Boolean(mentor?.roles?.some((r) => r.slug === 'employee'));
+  if (!mentor || (!hasActiveEmployeeProfile && !hasEmployeeRole)) {
+    const err = new Error('Selected Mentor must be an active Employee.');
+    err.status = 400;
+    throw err;
+  }
+  return mentor;
+};
+
 const getTempExpiry = () => new Date(Date.now() + TEMP_PASSWORD_TTL_HOURS * 60 * 60 * 1000);
+
+const notifySuperAdmins = async (title, message, linkPath = '/admin/approvals') => {
+  const admins = await User.findAll({
+    where: { status: 'active' },
+    include: [{ model: Role, as: 'roles', where: { slug: 'super_admin' }, required: true, through: { attributes: [] } }],
+    attributes: ['id'],
+  });
+  if (!admins.length) return;
+  const now = new Date();
+  await Notification.bulkCreate(
+    admins.map((a) => ({
+      userId: a.id,
+      title: title.slice(0, 180),
+      message: message.slice(0, 500),
+      linkPath,
+      isRead: false,
+      createdAt: now,
+    }))
+  ).catch(() => {});
+};
+
+const resolveDomainId = async ({ domainId, newDomainName, newDomainCategory, actorUserId, transaction }) => {
+  const trimmedNew = String(newDomainName || '').trim().slice(0, 100);
+  if (trimmedNew) {
+    const category = ['IT', 'Mechanical', 'Other'].includes(newDomainCategory) ? newDomainCategory : 'IT';
+    const existing = await Domain.findOne({
+      where: sequelize.where(sequelize.fn('LOWER', sequelize.col('name')), trimmedNew.toLowerCase()),
+      transaction,
+    });
+    if (existing) {
+      if (!existing.isActive) {
+        const err = new Error(`Domain "${existing.name}" already exists and is inactive.`);
+        err.status = 409;
+        throw err;
+      }
+      return existing.id;
+    }
+    const created = await Domain.create({
+      name: trimmedNew,
+      category,
+      isActive: true,
+      createdBy: actorUserId,
+    }, { transaction });
+    return created.id;
+  }
+
+  if (domainId) {
+    const selected = await Domain.findOne({ where: { id: Number(domainId), isActive: true }, transaction });
+    if (!selected) {
+      const err = new Error('Selected domain is inactive or not found.');
+      err.status = 400;
+      throw err;
+    }
+    return selected.id;
+  }
+
+  return null;
+};
 
 const onboardInternTransaction = async ({
   fullName,
@@ -51,8 +199,19 @@ const onboardInternTransaction = async ({
   academicYear,
   city,
   domainId,
+  newDomainName,
+  newDomainCategory,
+  departmentId,
+  designationId = null,
+  positionTitle = null,
   batchId,
   mentorUserId,
+  mentorType = null,
+  externalMentorName = null,
+  externalMentorDesignation = null,
+  externalMentorDepartment = null,
+  externalMentorEmail = null,
+  externalMentorPhone = null,
   mode,
   durationLabel,
   joiningDate,
@@ -63,9 +222,13 @@ const onboardInternTransaction = async ({
   const internRole = await Role.findOne({ where: { slug: 'intern' } });
   if (!internRole) throw new Error('Intern role is not configured.');
 
-  const tempPassword = generateTemporaryPassword();
-  const passwordHash = await hashPassword(tempPassword);
-  const tempExpiresAt = getTempExpiry();
+  const isExternalMentor = mentorType === 'external' && Boolean(String(externalMentorName || '').trim());
+  const activeInternalMentor = !isExternalMentor && mentorUserId ? await validateActiveMentorUser(mentorUserId) : null;
+  const canonicalDesig = await resolveCanonicalDesignation({ designationId, positionTitle, fallbackTitle: 'Intern' });
+  const computedDuration = computeDurationLabel(joiningDate, endDate, durationLabel);
+
+  const placeholderPassword = generateTemporaryPassword();
+  const passwordHash = await hashPassword(placeholderPassword);
 
   const result = await sequelize.transaction(async (transaction) => {
     const existing = await User.findOne({ where: { email }, attributes: ['id'], transaction });
@@ -75,18 +238,27 @@ const onboardInternTransaction = async ({
       throw err;
     }
 
+    const resolvedDomainId = await resolveDomainId({
+      domainId,
+      newDomainName,
+      newDomainCategory,
+      actorUserId,
+      transaction,
+    });
+
     const internCode = await generateInternCode(sequelize, transaction);
     const username = await generateUniqueUsername(fullName, transaction);
 
+    // Account starts pending until Super Admin approves
     const user = await User.create({
       username,
       email,
       fullName,
       phone,
       passwordHash,
-      status: 'active',
+      status: 'pending',
       mustChangePassword: true,
-      tempPasswordExpiresAt: tempExpiresAt,
+      tempPasswordExpiresAt: null,
     }, { transaction });
 
     await UserRole.create({
@@ -100,8 +272,17 @@ const onboardInternTransaction = async ({
       internCode,
       candidateId,
       batchId: batchId || null,
-      domainId: domainId || null,
-      mentorUserId: mentorUserId || null,
+      domainId: resolvedDomainId,
+      departmentId: departmentId || null,
+      designationId: canonicalDesig.designationId,
+      positionTitle: canonicalDesig.positionTitle,
+      mentorUserId: activeInternalMentor ? activeInternalMentor.id : null,
+      mentorType: isExternalMentor ? 'external' : (activeInternalMentor ? 'internal' : null),
+      externalMentorName: isExternalMentor ? String(externalMentorName).trim().slice(0, 120) : null,
+      externalMentorDesignation: isExternalMentor ? String(externalMentorDesignation || '').trim().slice(0, 120) || null : null,
+      externalMentorDepartment: isExternalMentor ? String(externalMentorDepartment || '').trim().slice(0, 120) || null : null,
+      externalMentorEmail: isExternalMentor ? String(externalMentorEmail || '').trim().toLowerCase().slice(0, 254) || null : null,
+      externalMentorPhone: isExternalMentor ? String(externalMentorPhone || '').trim().slice(0, 32) || null : null,
       phone,
       college: college || null,
       degree: degree || null,
@@ -109,11 +290,62 @@ const onboardInternTransaction = async ({
       academicYear: academicYear || null,
       city: city || null,
       mode: mode || 'Offline',
-      durationLabel: durationLabel || null,
+      durationLabel: computedDuration,
       joiningDate,
       endDate: endDate || null,
       completionStatus: 'onboarding',
+      approvalStatus: 'pending_approval',
     }, { transaction });
+
+    if (activeInternalMentor) {
+      await InternMentor.create({
+        internId: intern.id,
+        mentorType: 'internal',
+        mentorUserId: activeInternalMentor.id,
+        fullName: activeInternalMentor.fullName,
+        designation: activeInternalMentor.employeeProfile ? (activeInternalMentor.employeeProfile.positionTitle || activeInternalMentor.employeeProfile.designation) : 'Mentor',
+        departmentName: activeInternalMentor.employeeProfile ? activeInternalMentor.employeeProfile.departmentName : null,
+        email: activeInternalMentor.email,
+        phone: activeInternalMentor.phone,
+        isActive: true,
+        reason: 'Initial mentor assignment during onboarding',
+        assignedBy: actorUserId,
+        assignedAt: new Date(),
+      }, { transaction });
+      await InternLifecycleEvent.create({
+        internId: intern.id,
+        eventType: 'mentor_assigned',
+        previousMentorId: null,
+        newMentorId: activeInternalMentor.id,
+        reason: 'Initial mentor assignment during onboarding',
+        actorUserId,
+        createdAt: new Date(),
+      }, { transaction });
+    } else if (isExternalMentor) {
+      await InternMentor.create({
+        internId: intern.id,
+        mentorType: 'external',
+        mentorUserId: null,
+        fullName: intern.externalMentorName,
+        designation: intern.externalMentorDesignation,
+        departmentName: intern.externalMentorDepartment,
+        email: intern.externalMentorEmail,
+        phone: intern.externalMentorPhone,
+        isActive: true,
+        reason: 'Initial external mentor assignment during onboarding',
+        assignedBy: actorUserId,
+        assignedAt: new Date(),
+      }, { transaction });
+      await InternLifecycleEvent.create({
+        internId: intern.id,
+        eventType: 'mentor_assigned',
+        previousMentorId: null,
+        newMentorId: null,
+        reason: `External Mentor assigned: ${intern.externalMentorName}`,
+        actorUserId,
+        createdAt: new Date(),
+      }, { transaction });
+    }
 
     if (candidateId) {
       await Candidate.update(
@@ -125,25 +357,15 @@ const onboardInternTransaction = async ({
     return { user, intern };
   });
 
-  const [domain, batch] = await Promise.all([
-    domainId ? Domain.findByPk(domainId) : null,
-    batchId ? Batch.findByPk(batchId) : null,
-  ]);
+  await notifySuperAdmins(
+    `Pending Intern Approval (${result.intern.internCode})`,
+    `${result.user.fullName} has been submitted by HR for Super Admin approval.`
+  );
 
-  const mailResult = await sendInternWelcomeEmail({
-    user: result.user,
-    intern: result.intern,
-    domainName: domain ? domain.name : null,
-    batchName: batch ? `${batch.name} (${batch.batchCode})` : null,
-    tempPassword,
-    createdBy: actorUserId,
-    ttlHours: TEMP_PASSWORD_TTL_HOURS,
-  });
-
-  return { ...result, mailResult };
+  return result;
 };
 
-// Candidates
+// ==================== CANDIDATES ====================
 exports.listCandidates = async (req, res, next) => {
   try {
     const statusFilter = String(req.query.status || '').trim();
@@ -161,23 +383,44 @@ exports.listCandidates = async (req, res, next) => {
       ];
     }
 
-    const [candidates, domains, batches] = await Promise.all([
+    const [candidates, domains, departments, designations, batches, interviewers] = await Promise.all([
       Candidate.findAll({
         where,
-        include: [{ model: Domain, as: 'domain' }],
+        include: [
+          { model: Domain, as: 'domain' },
+          { model: Department, as: 'department', attributes: ['id', 'name', 'code'] },
+          {
+            model: CandidateInterview,
+            as: 'interviews',
+            include: [{ model: User, as: 'interviewer', attributes: ['id', 'fullName'] }],
+            required: false,
+          },
+        ],
         order: [['createdAt', 'DESC']],
         limit: 100,
       }),
       Domain.findAll({ where: { isActive: true }, order: [['category', 'ASC'], ['name', 'ASC']] }),
+      Department.findAll({ where: { isActive: true }, order: [['name', 'ASC']] }),
+      Designation.findAll({ where: { isActive: true }, order: [['name', 'ASC']] }),
       Batch.findAll({ where: { status: { [Op.in]: ['upcoming', 'active'] } }, order: [['startDate', 'DESC']] }),
+      User.findAll({
+        where: { status: 'active' },
+        include: [{ model: Role, as: 'roles', where: { slug: { [Op.in]: ['hr', 'project_manager', 'team_lead', 'mentor'] } }, required: true, through: { attributes: [] } }],
+        attributes: ['id', 'fullName'],
+        order: [['fullName', 'ASC']],
+      }),
     ]);
 
     res.render('hr/candidates', {
       title: 'Candidates & Recruitment',
       candidates,
       domains,
+      departments,
+      designations,
       batches,
+      interviewers,
       statuses: CANDIDATE_STATUSES,
+      stageTransitions: CANDIDATE_STAGE_TRANSITIONS,
       statusFilter,
       search,
       notice: req.query.notice ? String(req.query.notice) : null,
@@ -199,19 +442,52 @@ exports.createCandidate = async (req, res, next) => {
   }
 
   try {
-    const candidate = await Candidate.create({
-      fullName,
-      email,
-      phone,
-      college: String(req.body.college || '').trim().slice(0, 160) || null,
-      degree: String(req.body.degree || '').trim().slice(0, 100) || null,
-      branch: String(req.body.branch || '').trim().slice(0, 100) || null,
-      academicYear: String(req.body.academicYear || '').trim().slice(0, 40) || null,
-      city: String(req.body.city || '').trim().slice(0, 100) || null,
-      appliedRole: req.body.appliedRole === 'employee' ? 'employee' : 'intern',
-      domainId: req.body.domainId ? Number(req.body.domainId) : null,
-      status: 'Applied',
-      createdBy: req.wsUser.id,
+    const existingCandidate = await Candidate.findOne({
+      where: {
+        [Op.or]: [{ email }, { phone }],
+        status: { [Op.ne]: 'Rejected' },
+      },
+      attributes: ['id', 'fullName', 'email', 'status'],
+    });
+    if (existingCandidate) {
+      return res.redirect(`${basePath}/hr/candidates?error=${encodeURIComponent(`An active candidate profile already exists for ${existingCandidate.fullName} (${existingCandidate.email} — ${existingCandidate.status}).`)}`);
+    }
+
+    const resume = req.uploadedResume || null;
+    const candidate = await sequelize.transaction(async (transaction) => {
+      const resolvedDomainId = await resolveDomainId({
+        domainId: req.body.domainId,
+        newDomainName: req.body.newDomainName,
+        newDomainCategory: req.body.newDomainCategory,
+        actorUserId: req.wsUser.id,
+        transaction,
+      });
+
+      return Candidate.create({
+        fullName,
+        email,
+        phone,
+        college: String(req.body.college || '').trim().slice(0, 160) || null,
+        degree: String(req.body.degree || '').trim().slice(0, 100) || null,
+        branch: String(req.body.branch || '').trim().slice(0, 100) || null,
+        academicYear: String(req.body.academicYear || '').trim().slice(0, 40) || null,
+        city: String(req.body.city || '').trim().slice(0, 100) || null,
+        appliedRole: req.body.appliedRole === 'employee' ? 'employee' : 'intern',
+        domainId: resolvedDomainId,
+        departmentId: req.body.departmentId ? Number(req.body.departmentId) : null,
+        positionTitle: String(req.body.positionTitle || '').trim().slice(0, 120) || null,
+        skills: String(req.body.skills || '').trim().slice(0, 1000) || null,
+        education: String(req.body.education || '').trim().slice(0, 255) || null,
+        experienceSummary: String(req.body.experienceSummary || '').trim().slice(0, 255) || null,
+        applicationSource: String(req.body.applicationSource || '').trim().slice(0, 80) || null,
+        resumeStorageKey: resume ? resume.storageKey : null,
+        resumeFileName: resume ? resume.fileName : null,
+        resumeMimeType: resume ? resume.mimeType : null,
+        resumeFileSize: resume ? resume.fileSize : null,
+        hrRemarks: String(req.body.hrRemarks || '').trim().slice(0, 2000) || null,
+        status: 'Applied',
+        createdBy: req.wsUser.id,
+      }, { transaction });
     });
 
     await recordAuditEvent({
@@ -220,9 +496,30 @@ exports.createCandidate = async (req, res, next) => {
       action: 'CANDIDATE_CREATED',
       targetType: 'candidate',
       targetId: candidate.id,
+      details: { hasResume: Boolean(resume) },
     });
 
     res.redirect(`${basePath}/hr/candidates?notice=Candidate+added+successfully.`);
+  } catch (error) {
+    if (error.status === 400 || error.status === 409) {
+      return res.redirect(`${basePath}/hr/candidates?error=${encodeURIComponent(error.message)}`);
+    }
+    next(error);
+  }
+};
+
+exports.downloadCandidateResume = async (req, res, next) => {
+  try {
+    const candidate = await Candidate.findByPk(req.params.id);
+    if (!candidate || !candidate.resumeStorageKey) {
+      return res.status(404).render('error', { title: 'Not Found', statusCode: 404, message: 'Candidate resume not found.' });
+    }
+    const resolvedPath = path.resolve(RESUME_DIR, candidate.resumeStorageKey);
+    if (!resolvedPath.startsWith(path.resolve(RESUME_DIR)) || !fs.existsSync(resolvedPath)) {
+      return res.status(404).render('error', { title: 'File Missing', statusCode: 404, message: 'Resume file is unavailable.' });
+    }
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.download(resolvedPath, candidate.resumeFileName || 'resume.pdf');
   } catch (error) {
     next(error);
   }
@@ -241,10 +538,19 @@ exports.updateCandidateStatus = async (req, res, next) => {
       return res.redirect(`${basePath}/hr/candidates?error=Candidate+not+found.`);
     }
 
+    const allowedNext = CANDIDATE_STAGE_TRANSITIONS[candidate.status] || new Set(CANDIDATE_STATUSES);
+    if (!allowedNext.has(status)) {
+      return res.redirect(`${basePath}/hr/candidates?error=${encodeURIComponent(`Invalid stage transition from ${candidate.status} to ${status}.`)}`);
+    }
+
+    const prevStatus = candidate.status;
     await candidate.update({
       status,
       aptitudeStatus: String(req.body.aptitudeStatus || '').trim().slice(0, 60) || candidate.aptitudeStatus,
       interviewFeedback: String(req.body.interviewFeedback || '').trim().slice(0, 2000) || candidate.interviewFeedback,
+      interviewAt: req.body.interviewAt ? new Date(req.body.interviewAt) : candidate.interviewAt,
+      interviewerUserId: req.body.interviewerUserId ? Number(req.body.interviewerUserId) : candidate.interviewerUserId,
+      meetingLink: String(req.body.meetingLink || '').trim().slice(0, 500) || candidate.meetingLink,
     });
 
     await recordAuditEvent({
@@ -253,10 +559,81 @@ exports.updateCandidateStatus = async (req, res, next) => {
       action: 'CANDIDATE_STATUS_UPDATED',
       targetType: 'candidate',
       targetId: candidate.id,
-      details: { status },
+      details: { previousStatus: prevStatus, status },
     });
 
     res.redirect(`${basePath}/hr/candidates?notice=Candidate+updated.`);
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.recordCandidateInterview = async (req, res, next) => {
+  const basePath = req.baseUrl || '';
+  try {
+    const candidate = await Candidate.findByPk(req.params.id);
+    if (!candidate) {
+      return res.redirect(`${basePath}/hr/candidates?error=Candidate+not+found.`);
+    }
+
+    const roundType = ['Screening', 'Aptitude Test', 'Technical Interview', 'HR Interview', 'Final Review'].includes(req.body.roundType)
+      ? req.body.roundType
+      : 'Technical Interview';
+    const status = ['Scheduled', 'Completed', 'Cancelled', 'No Show'].includes(req.body.roundStatus)
+      ? req.body.roundStatus
+      : 'Scheduled';
+    const decision = ['Pending', 'Passed', 'Hold', 'Rejected'].includes(req.body.decision)
+      ? req.body.decision
+      : 'Pending';
+    const interviewAt = req.body.interviewAt ? new Date(req.body.interviewAt) : null;
+    const interviewerUserId = req.body.interviewerUserId ? Number(req.body.interviewerUserId) : null;
+    const feedback = String(req.body.feedback || '').trim().slice(0, 2000) || null;
+    const meetingLink = String(req.body.meetingLink || '').trim().slice(0, 500) || null;
+    const rawScore = req.body.score !== undefined && req.body.score !== '' ? Number(req.body.score) : null;
+    const score = rawScore !== null && !Number.isNaN(rawScore) ? Math.max(0, Math.min(100, rawScore)) : null;
+
+    const round = await CandidateInterview.create({
+      candidateId: candidate.id,
+      roundType,
+      interviewAt,
+      interviewerUserId,
+      status,
+      feedback,
+      score,
+      meetingLink,
+      decision,
+      createdBy: req.wsUser.id,
+    });
+
+    await candidate.update({
+      interviewAt: interviewAt || candidate.interviewAt,
+      interviewerUserId: interviewerUserId || candidate.interviewerUserId,
+      meetingLink: meetingLink || candidate.meetingLink,
+      interviewFeedback: feedback || candidate.interviewFeedback,
+    });
+
+    await recordAuditEvent({
+      req,
+      actorUserId: req.wsUser.id,
+      action: 'CANDIDATE_INTERVIEW_RECORDED',
+      targetType: 'candidate',
+      targetId: candidate.id,
+      details: { roundId: round.id, roundType, status, decision },
+    });
+
+    res.redirect(`${basePath}/hr/candidates?notice=${encodeURIComponent(`Recorded ${roundType} round for ${candidate.fullName}.`)}`);
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.convertCandidate = async (req, res, next) => {
+  try {
+    const candidate = await Candidate.findByPk(req.params.id, { attributes: ['id', 'appliedRole'] });
+    if (candidate && (candidate.appliedRole === 'employee' || req.body.targetType === 'employee')) {
+      return exports.convertCandidateToEmployee(req, res, next);
+    }
+    return exports.convertCandidateToIntern(req, res, next);
   } catch (error) {
     next(error);
   }
@@ -277,7 +654,7 @@ exports.convertCandidateToIntern = async (req, res, next) => {
     }
 
     const joiningDate = String(req.body.joiningDate || '').trim() || new Date().toISOString().slice(0, 10);
-    const { user, intern, mailResult } = await onboardInternTransaction({
+    const { user, intern } = await onboardInternTransaction({
       fullName: candidate.fullName,
       email: candidate.email,
       phone: candidate.phone,
@@ -287,9 +664,12 @@ exports.convertCandidateToIntern = async (req, res, next) => {
       academicYear: candidate.academicYear,
       city: candidate.city,
       domainId: candidate.domainId,
+      departmentId: req.body.departmentId ? Number(req.body.departmentId) : candidate.departmentId,
+      positionTitle: req.body.positionTitle || candidate.positionTitle || 'Intern',
       batchId: req.body.batchId ? Number(req.body.batchId) : null,
       mode: req.body.mode || 'Offline',
       joiningDate,
+      endDate: String(req.body.endDate || '').trim() || null,
       candidateId: candidate.id,
       actorUserId: req.wsUser.id,
     });
@@ -297,25 +677,138 @@ exports.convertCandidateToIntern = async (req, res, next) => {
     await recordAuditEvent({
       req,
       actorUserId: req.wsUser.id,
-      action: 'INTERN_CREATED_FROM_CANDIDATE',
+      action: 'INTERN_SUBMITTED_FROM_CANDIDATE',
       targetType: 'intern',
       targetId: intern.id,
-      details: { internCode: intern.internCode, userId: user.id, candidateId: candidate.id, emailStatus: mailResult.status },
+      details: { internCode: intern.internCode, userId: user.id, candidateId: candidate.id, approvalStatus: 'pending_approval' },
     });
 
-    res.redirect(`${basePath}/hr/interns?notice=${encodeURIComponent(`Intern ${intern.internCode} created (${mailResult.status}).`)}`);
+    res.redirect(`${basePath}/hr/interns?notice=${encodeURIComponent(`Intern ${intern.internCode} created and submitted for Super Admin approval.`)}`);
   } catch (error) {
-    if (error.status === 409) {
+    if (error.status === 409 || error.status === 400) {
       return res.redirect(`${basePath}/hr/candidates?error=${encodeURIComponent(error.message)}`);
     }
     next(error);
   }
 };
 
-// Batches & Domains
+exports.convertCandidateToEmployee = async (req, res, next) => {
+  const basePath = req.baseUrl || '';
+  try {
+    const candidate = await Candidate.findByPk(req.params.id);
+    if (!candidate) {
+      return res.redirect(`${basePath}/hr/candidates?error=Candidate+not+found.`);
+    }
+    if (candidate.convertedUserId || candidate.convertedEmployeeId) {
+      return res.redirect(`${basePath}/hr/candidates?error=Candidate+has+already+been+converted.`);
+    }
+    if (!['Selected', 'Joining Confirmed'].includes(candidate.status)) {
+      return res.redirect(`${basePath}/hr/candidates?error=Only+Selected+or+Joining+Confirmed+candidates+can+be+converted.`);
+    }
+
+    const employeeRole = await Role.findOne({ where: { slug: 'employee' } });
+    if (!employeeRole) {
+      return res.redirect(`${basePath}/hr/candidates?error=Base+employee+role+is+missing.`);
+    }
+
+    const departmentId = req.body.departmentId ? Number(req.body.departmentId) : candidate.departmentId;
+    const dept = departmentId ? await Department.findByPk(departmentId) : null;
+    const canonicalDesig = await resolveCanonicalDesignation({
+      designationId: req.body.designationId,
+      positionTitle: req.body.positionTitle || candidate.positionTitle,
+      fallbackTitle: 'Software Engineer',
+    });
+    const joiningDate = String(req.body.joiningDate || '').trim() || new Date().toISOString().slice(0, 10);
+    const employmentType = ['Full-Time', 'Part-Time', 'Contract', 'Probation'].includes(req.body.employmentType)
+      ? req.body.employmentType
+      : 'Full-Time';
+
+    const placeholderPassword = generateTemporaryPassword();
+    const passwordHash = await hashPassword(placeholderPassword);
+
+    const { user, employee } = await sequelize.transaction(async (transaction) => {
+      const existing = await User.findOne({ where: { email: candidate.email }, attributes: ['id'], transaction });
+      if (existing) {
+        const err = new Error('An account with this candidate email address already exists.');
+        err.status = 409;
+        throw err;
+      }
+
+      const employeeCode = await generateEmployeeCode(sequelize, transaction);
+      const username = await generateUniqueUsername(candidate.fullName, transaction);
+
+      const createdUser = await User.create({
+        username,
+        email: candidate.email,
+        fullName: candidate.fullName,
+        phone: candidate.phone,
+        passwordHash,
+        status: 'pending',
+        mustChangePassword: true,
+        tempPasswordExpiresAt: null,
+      }, { transaction });
+
+      await UserRole.create({
+        userId: createdUser.id,
+        roleId: employeeRole.id,
+        assignedBy: req.wsUser.id,
+      }, { transaction });
+
+      const createdEmployee = await Employee.create({
+        userId: createdUser.id,
+        employeeCode,
+        candidateId: candidate.id,
+        departmentId: dept ? dept.id : null,
+        departmentName: dept ? dept.name : null,
+        designationId: canonicalDesig.designationId,
+        positionTitle: canonicalDesig.positionTitle,
+        designation: canonicalDesig.positionTitle || 'Employee',
+        employmentType,
+        phone: candidate.phone,
+        joiningDate,
+        employmentStatus: 'active',
+        approvalStatus: 'pending_approval',
+      }, { transaction });
+
+      await candidate.update({
+        convertedUserId: createdUser.id,
+        convertedEmployeeId: createdEmployee.id,
+        status: 'Joining Confirmed',
+      }, { transaction });
+
+      return { user: createdUser, employee: createdEmployee };
+    });
+
+    await recordAuditEvent({
+      req,
+      actorUserId: req.wsUser.id,
+      action: 'EMPLOYEE_SUBMITTED_FROM_CANDIDATE',
+      targetType: 'employee',
+      targetId: employee.id,
+      details: { employeeCode: employee.employeeCode, userId: user.id, candidateId: candidate.id, approvalStatus: 'pending_approval' },
+    });
+
+    await notifySuperAdmins(
+      `Pending Employee Approval (${employee.employeeCode})`,
+      `${user.fullName} (${employee.designation}) converted from candidate and submitted for Super Admin approval.`
+    );
+
+    res.redirect(`${basePath}/hr/employees?notice=${encodeURIComponent(`Employee ${employee.employeeCode} created from candidate and submitted for Super Admin approval.`)}`);
+  } catch (error) {
+    if (error.status === 409 || error.status === 400) {
+      return res.redirect(`${basePath}/hr/candidates?error=${encodeURIComponent(error.message)}`);
+    }
+    next(error);
+  }
+};
+
+// ==================== BATCHES & DOMAINS ====================
 exports.listBatches = async (req, res, next) => {
   try {
-    const [batches, domains] = await Promise.all([
+    const domainQuery = String(req.query.domainQ || '').trim();
+    const domainWhere = domainQuery ? { name: { [Op.like]: `%${domainQuery}%` } } : {};
+
+    const [batches, domains, activeDomains] = await Promise.all([
       Batch.findAll({
         include: [
           { model: Domain, as: 'domain' },
@@ -323,13 +816,16 @@ exports.listBatches = async (req, res, next) => {
         ],
         order: [['startDate', 'DESC']],
       }),
-      Domain.findAll({ order: [['category', 'ASC'], ['name', 'ASC']] }),
+      Domain.findAll({ where: domainWhere, order: [['category', 'ASC'], ['name', 'ASC']] }),
+      Domain.findAll({ where: { isActive: true }, order: [['name', 'ASC']] }),
     ]);
 
     res.render('hr/batches', {
       title: 'Batches & Domains',
       batches,
       domains,
+      activeDomains,
+      domainQuery,
       notice: req.query.notice ? String(req.query.notice) : null,
       error: req.query.error ? String(req.query.error) : null,
     });
@@ -345,13 +841,36 @@ exports.createDomain = async (req, res, next) => {
   if (!name) return res.redirect(`${basePath}/hr/batches?error=Domain+name+is+required.`);
 
   try {
+    const existing = await Domain.findOne({
+      where: sequelize.where(sequelize.fn('LOWER', sequelize.col('name')), name.toLowerCase()),
+    });
+    if (existing) {
+      return res.redirect(`${basePath}/hr/batches?error=Domain+already+exists.`);
+    }
+
     await Domain.create({ name, category, isActive: true, createdBy: req.wsUser.id });
     await recordAuditEvent({ req, actorUserId: req.wsUser.id, action: 'DOMAIN_CREATED', targetType: 'domain', details: { name, category } });
     res.redirect(`${basePath}/hr/batches?notice=Domain+added.`);
   } catch (error) {
-    if (error.name === 'SequelizeUniqueConstraintError') {
-      return res.redirect(`${basePath}/hr/batches?error=Domain+already+exists.`);
-    }
+    next(error);
+  }
+};
+
+exports.toggleDomain = async (req, res, next) => {
+  const basePath = req.baseUrl || '';
+  try {
+    const domain = await Domain.findByPk(req.params.id);
+    if (!domain) return res.redirect(`${basePath}/hr/batches?error=Domain+not+found.`);
+    await domain.update({ isActive: !domain.isActive });
+    await recordAuditEvent({
+      req,
+      actorUserId: req.wsUser.id,
+      action: domain.isActive ? 'DOMAIN_ACTIVATED' : 'DOMAIN_DEACTIVATED',
+      targetType: 'domain',
+      targetId: domain.id,
+    });
+    res.redirect(`${basePath}/hr/batches?notice=${encodeURIComponent(`Domain ${domain.name} is now ${domain.isActive ? 'active' : 'inactive'}.`)}`);
+  } catch (error) {
     next(error);
   }
 };
@@ -389,14 +908,27 @@ exports.createBatch = async (req, res, next) => {
   }
 };
 
-// Interns
+// ==================== INTERNS ====================
 exports.listInterns = async (req, res, next) => {
   try {
-    const isMentorOnly = !req.wsUser.roles.some((r) => r === 'super_admin' || r === 'hr');
+    const isMentorOnly = false;
     const search = String(req.query.q || '').trim();
-    const where = isMentorOnly ? { mentorUserId: req.wsUser.id } : {};
+    const activeTab = ['active', 'pending', 'completed', 'converted', 'all'].includes(String(req.query.tab || '').trim())
+      ? String(req.query.tab).trim()
+      : 'active';
+    const where = {};
+    if (activeTab === 'active') {
+      where.completionStatus = 'active';
+      where.approvalStatus = 'approved';
+    } else if (activeTab === 'pending') {
+      where.approvalStatus = { [Op.in]: ['pending_approval', 'rejected'] };
+    } else if (activeTab === 'completed') {
+      where.completionStatus = { [Op.in]: ['completed', 'dropped'] };
+    } else if (activeTab === 'converted') {
+      where.completionStatus = 'converted';
+    }
 
-    const [interns, domains, batches, mentors, emailLogs] = await Promise.all([
+    const [interns, domains, departments, designations, batches, mentors, emailLogs] = await Promise.all([
       Intern.findAll({
         where,
         include: [
@@ -414,16 +946,39 @@ exports.listInterns = async (req, res, next) => {
           },
           { model: Domain, as: 'domain' },
           { model: Batch, as: 'batch' },
-          { model: User, as: 'mentor', attributes: ['id', 'fullName'] },
+          { model: Department, as: 'department' },
+          { model: Designation, as: 'designationRef', required: false },
+          { model: User, as: 'mentor', attributes: ['id', 'fullName', 'email'] },
+          {
+            model: InternLifecycleEvent,
+            as: 'lifecycleEvents',
+            include: [
+              { model: User, as: 'previousMentor', attributes: ['id', 'fullName'], required: false },
+              { model: User, as: 'newMentor', attributes: ['id', 'fullName'], required: false },
+            ],
+            required: false,
+          },
         ],
         order: [['createdAt', 'DESC']],
         limit: 100,
       }),
       Domain.findAll({ where: { isActive: true }, order: [['name', 'ASC']] }),
+      Department.findAll({ where: { isActive: true }, order: [['name', 'ASC']] }),
+      Designation.findAll({ where: { isActive: true }, order: [['name', 'ASC']] }),
       Batch.findAll({ order: [['startDate', 'DESC']] }),
       User.findAll({
-        include: [{ model: Role, as: 'roles', where: { slug: 'mentor' }, required: true }],
+        where: { status: 'active' },
+        include: [
+          {
+            model: Employee,
+            as: 'employeeProfile',
+            where: { employmentStatus: { [Op.in]: ['active', 'on_leave'] } },
+            attributes: ['id', 'departmentId', 'designation'],
+            required: true,
+          },
+        ],
         attributes: ['id', 'fullName'],
+        order: [['fullName', 'ASC']],
       }),
       isMentorOnly ? [] : EmailDeliveryLog.findAll({
         where: { templateKey: 'intern_welcome' },
@@ -432,15 +987,55 @@ exports.listInterns = async (req, res, next) => {
       }),
     ]);
 
+    const internUserIds = interns.map((i) => i.userId).filter(Boolean);
+    const [internTasks, linkedEmployees, activeCount, pendingCount, completedCount, convertedCount] = await Promise.all([
+      internUserIds.length
+        ? Task.findAll({
+          where: { assigneeUserId: { [Op.in]: internUserIds } },
+          attributes: ['id', 'assigneeUserId', 'status', 'dueDate'],
+        })
+        : [],
+      internUserIds.length
+        ? Employee.findAll({
+          where: { userId: { [Op.in]: internUserIds } },
+          attributes: ['id', 'userId', 'employeeCode', 'joiningDate', 'convertedFromInternId', 'employmentStatus'],
+        })
+        : [],
+      Intern.count({ where: { completionStatus: 'active', approvalStatus: 'approved' } }),
+      Intern.count({ where: { approvalStatus: { [Op.in]: ['pending_approval', 'rejected'] } } }),
+      Intern.count({ where: { completionStatus: { [Op.in]: ['completed', 'dropped'] } } }),
+      Intern.count({ where: { completionStatus: 'converted' } }),
+    ]);
+    const convertedEmployeeByUser = {};
+    for (const emp of linkedEmployees) {
+      convertedEmployeeByUser[Number(emp.userId)] = emp;
+    }
+    const tasksByInternUser = new Map();
+    for (const t of internTasks) {
+      const uid = Number(t.assigneeUserId);
+      if (!tasksByInternUser.has(uid)) tasksByInternUser.set(uid, []);
+      tasksByInternUser.get(uid).push(t);
+    }
+    const progressMap = {};
+    for (const uid of internUserIds) {
+      progressMap[uid] = computeTaskTrackingSummary(tasksByInternUser.get(Number(uid)) || []);
+    }
+
     res.render('hr/interns', {
       title: isMentorOnly ? 'Assigned Interns' : 'Intern Management',
       interns,
+      progressMap,
       domains,
+      departments,
+      designations,
       batches,
       mentors,
       emailLogs,
       isMentorOnly,
       search,
+      activeTab,
+      tabCounts: { active: activeCount, pending: pendingCount, completed: completedCount, converted: convertedCount },
+      convertedEmployeeByUser,
       notice: req.query.notice ? String(req.query.notice) : null,
       error: req.query.error ? String(req.query.error) : null,
     });
@@ -461,7 +1056,7 @@ exports.createIntern = async (req, res, next) => {
   }
 
   try {
-    const { user, intern, mailResult } = await onboardInternTransaction({
+    const { user, intern } = await onboardInternTransaction({
       fullName,
       email,
       phone,
@@ -471,8 +1066,19 @@ exports.createIntern = async (req, res, next) => {
       academicYear: String(req.body.academicYear || '').trim().slice(0, 40),
       city: String(req.body.city || '').trim().slice(0, 100),
       domainId: req.body.domainId ? Number(req.body.domainId) : null,
+      newDomainName: req.body.newDomainName,
+      newDomainCategory: req.body.newDomainCategory,
+      departmentId: req.body.departmentId ? Number(req.body.departmentId) : null,
+      designationId: req.body.designationId ? Number(req.body.designationId) : null,
+      positionTitle: String(req.body.positionTitle || '').trim().slice(0, 120) || null,
       batchId: req.body.batchId ? Number(req.body.batchId) : null,
       mentorUserId: req.body.mentorUserId ? Number(req.body.mentorUserId) : null,
+      mentorType: req.body.mentorType === 'external' ? 'external' : 'internal',
+      externalMentorName: req.body.externalMentorName,
+      externalMentorDesignation: req.body.externalMentorDesignation,
+      externalMentorDepartment: req.body.externalMentorDepartment,
+      externalMentorEmail: req.body.externalMentorEmail,
+      externalMentorPhone: req.body.externalMentorPhone,
       mode: ['Online', 'Offline', 'Hybrid'].includes(req.body.mode) ? req.body.mode : 'Offline',
       durationLabel: String(req.body.durationLabel || '').trim().slice(0, 60),
       joiningDate,
@@ -483,17 +1089,427 @@ exports.createIntern = async (req, res, next) => {
     await recordAuditEvent({
       req,
       actorUserId: req.wsUser.id,
-      action: 'INTERN_CREATED',
+      action: 'INTERN_SUBMITTED_FOR_APPROVAL',
       targetType: 'intern',
       targetId: intern.id,
-      details: { internCode: intern.internCode, userId: user.id, emailStatus: mailResult.status },
+      details: { internCode: intern.internCode, userId: user.id, approvalStatus: 'pending_approval' },
     });
 
-    res.redirect(`${basePath}/hr/interns?notice=${encodeURIComponent(`Intern ${intern.internCode} onboarded (email: ${mailResult.status}).`)}`);
+    res.redirect(`${basePath}/hr/interns?notice=${encodeURIComponent(`Intern ${intern.internCode} created and submitted for Super Admin approval.`)}`);
   } catch (error) {
-    if (error.status === 409) {
+    if (error.status === 409 || error.status === 400) {
       return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent(error.message)}`);
     }
+    next(error);
+  }
+};
+
+exports.updateInternMaster = async (req, res, next) => {
+  const basePath = req.baseUrl || '';
+  try {
+    const intern = await Intern.findByPk(req.params.id);
+    if (!intern) return res.redirect(`${basePath}/hr/interns?error=Intern+not+found.`);
+
+    const departmentId = req.body.departmentId ? Number(req.body.departmentId) : intern.departmentId;
+    const canonicalDesig = await resolveCanonicalDesignation({
+      designationId: req.body.designationId,
+      positionTitle: req.body.positionTitle,
+      fallbackTitle: intern.positionTitle || 'Intern',
+    });
+    const prev = { departmentId: intern.departmentId, designationId: intern.designationId, positionTitle: intern.positionTitle };
+
+    await intern.update({
+      departmentId,
+      designationId: canonicalDesig.designationId,
+      positionTitle: canonicalDesig.positionTitle,
+    });
+
+    await recordAuditEvent({
+      req,
+      actorUserId: req.wsUser.id,
+      action: 'INTERN_MASTER_UPDATED',
+      targetType: 'intern',
+      targetId: intern.id,
+      details: { previous: prev, updated: { departmentId, designationId: canonicalDesig.designationId, positionTitle: canonicalDesig.positionTitle } },
+    });
+
+    res.redirect(`${basePath}/hr/interns?notice=${encodeURIComponent(`Updated master profile for ${intern.internCode}.`)}`);
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getInternMutationBlockReason = (intern) => {
+  if (!intern) return 'Intern not found.';
+  if (intern.completionStatus === 'converted') return 'This intern has already been converted to an Employee. Post-conversion intern actions are disabled.';
+  if (intern.completionStatus === 'dropped') return 'This internship was terminated and can no longer be modified.';
+  return null;
+};
+
+exports.assignInternMentor = async (req, res, next) => {
+  const basePath = req.baseUrl || '';
+  try {
+    const intern = await Intern.findByPk(req.params.id, {
+      include: [{ model: User, as: 'user', attributes: ['id', 'fullName', 'email'] }],
+    });
+    const blockReason = getInternMutationBlockReason(intern);
+    if (blockReason) return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent(blockReason)}`);
+    if (!intern || !intern.user) return res.redirect(`${basePath}/hr/interns?error=Intern+not+found.`);
+
+    const mentorType = req.body.mentorType === 'external' ? 'external' : 'internal';
+    const previousMentorId = intern.mentorUserId ? Number(intern.mentorUserId) : null;
+    const hadPriorMentor = Boolean(previousMentorId || (intern.mentorType === 'external' && intern.externalMentorName));
+    const eventType = hadPriorMentor ? 'mentor_reassigned' : 'mentor_assigned';
+    const now = new Date();
+
+    if (mentorType === 'external') {
+      const extName = String(req.body.externalMentorName || '').trim().slice(0, 120);
+      const extDesig = String(req.body.externalMentorDesignation || '').trim().slice(0, 120) || null;
+      const extDept = String(req.body.externalMentorDepartment || '').trim().slice(0, 120) || null;
+      const extEmail = String(req.body.externalMentorEmail || '').trim().toLowerCase().slice(0, 254) || null;
+      const extPhone = String(req.body.externalMentorPhone || '').trim().slice(0, 32) || null;
+      if (!extName) {
+        return res.redirect(`${basePath}/hr/interns?error=Mentor+Full+Name+is+required+for+manually+added+mentor.`);
+      }
+      const reason = String(req.body.reason || '').trim().slice(0, 500) || (hadPriorMentor ? `Reassigned to external mentor ${extName}` : `External mentor ${extName} assigned`);
+
+      await sequelize.transaction(async (transaction) => {
+        await InternMentor.update({ isActive: false, endedAt: now }, { where: { internId: intern.id, isActive: true }, transaction });
+        await InternMentor.create({
+          internId: intern.id,
+          mentorType: 'external',
+          mentorUserId: null,
+          fullName: extName,
+          designation: extDesig,
+          departmentName: extDept,
+          email: extEmail,
+          phone: extPhone,
+          isActive: true,
+          reason,
+          assignedBy: req.wsUser.id,
+          assignedAt: now,
+        }, { transaction });
+        await intern.update({
+          mentorUserId: null,
+          mentorType: 'external',
+          externalMentorName: extName,
+          externalMentorDesignation: extDesig,
+          externalMentorDepartment: extDept,
+          externalMentorEmail: extEmail,
+          externalMentorPhone: extPhone,
+        }, { transaction });
+        await InternLifecycleEvent.create({
+          internId: intern.id,
+          eventType,
+          previousMentorId,
+          newMentorId: null,
+          reason,
+          actorUserId: req.wsUser.id,
+          createdAt: now,
+        }, { transaction });
+      });
+
+      const notifications = [{
+        userId: intern.userId,
+        title: hadPriorMentor ? 'Primary Mentor Reassigned' : 'Primary Mentor Assigned',
+        message: `${extName}${extDesig ? ` (${extDesig})` : ''} has been assigned as your Primary Mentor.`,
+        linkPath: '/dashboard',
+        isRead: false,
+        createdAt: now,
+      }];
+      if (previousMentorId) {
+        notifications.push({
+          userId: previousMentorId,
+          title: `Mentor Assignment Ended (${intern.internCode})`,
+          message: `${intern.user.fullName} has been reassigned to ${extName}.`,
+          linkPath: '/dashboard',
+          isRead: false,
+          createdAt: now,
+        });
+      }
+      await Notification.bulkCreate(notifications).catch(() => {});
+      await notifyHrUsers(
+        `${hadPriorMentor ? 'Mentor Reassigned' : 'Mentor Assigned'} (${intern.internCode})`,
+        `External mentor ${extName} assigned to ${intern.user.fullName}.`
+      );
+
+      if (intern.approvalStatus === 'approved') {
+        await sendInternMentorAssignedEmail({
+          user: intern.user,
+          intern,
+          mentorName: extName,
+          mentorDesignation: extDesig,
+          mentorDepartment: extDept,
+          mentorEmail: extEmail,
+          mentorPhone: extPhone,
+          createdBy: req.wsUser.id,
+        }).catch(() => {});
+      }
+
+      await recordAuditEvent({
+        req,
+        actorUserId: req.wsUser.id,
+        action: hadPriorMentor ? 'INTERN_MENTOR_REASSIGNED' : 'INTERN_MENTOR_ASSIGNED',
+        targetType: 'intern',
+        targetId: intern.id,
+        details: { internCode: intern.internCode, mentorType: 'external', externalMentorName: extName, previousMentorId, reason },
+      });
+
+      return res.redirect(`${basePath}/hr/interns?notice=${encodeURIComponent(`External Primary Mentor ${extName} assigned to ${intern.internCode}.`)}`);
+    }
+
+    const newMentorId = req.body.mentorUserId ? Number(req.body.mentorUserId) : null;
+    if (!newMentorId) return res.redirect(`${basePath}/hr/interns?error=Select+an+active+Mentor.`);
+
+    const mentor = await validateActiveMentorUser(newMentorId);
+    if (previousMentorId === Number(mentor.id) && intern.mentorType !== 'external') {
+      return res.redirect(`${basePath}/hr/interns?notice=${encodeURIComponent(`${mentor.fullName} is already the Primary Mentor for ${intern.internCode}.`)}`);
+    }
+
+    const reason = String(req.body.reason || '').trim().slice(0, 500) || (hadPriorMentor ? 'Mentor reassignment by HR' : 'Mentor assignment by HR');
+    const mentorDesig = mentor.employeeProfile ? (mentor.employeeProfile.positionTitle || mentor.employeeProfile.designation) : 'Mentor';
+    const mentorDept = mentor.employeeProfile ? mentor.employeeProfile.departmentName : null;
+
+    await sequelize.transaction(async (transaction) => {
+      await InternMentor.update({ isActive: false, endedAt: now }, { where: { internId: intern.id, isActive: true }, transaction });
+      await InternMentor.create({
+        internId: intern.id,
+        mentorType: 'internal',
+        mentorUserId: mentor.id,
+        fullName: mentor.fullName,
+        designation: mentorDesig,
+        departmentName: mentorDept,
+        email: mentor.email,
+        phone: mentor.phone,
+        isActive: true,
+        reason,
+        assignedBy: req.wsUser.id,
+        assignedAt: now,
+      }, { transaction });
+      await intern.update({
+        mentorUserId: mentor.id,
+        mentorType: 'internal',
+        externalMentorName: null,
+        externalMentorDesignation: null,
+        externalMentorDepartment: null,
+        externalMentorEmail: null,
+        externalMentorPhone: null,
+      }, { transaction });
+      await InternLifecycleEvent.create({
+        internId: intern.id,
+        eventType,
+        previousMentorId,
+        newMentorId: mentor.id,
+        reason,
+        actorUserId: req.wsUser.id,
+        createdAt: now,
+      }, { transaction });
+    });
+
+    const notifications = [
+      {
+        userId: intern.userId,
+        title: hadPriorMentor ? 'Primary Mentor Reassigned' : 'Primary Mentor Assigned',
+        message: `${mentor.fullName} has been assigned as your Primary Mentor.`,
+        linkPath: '/dashboard',
+        isRead: false,
+        createdAt: now,
+      },
+      {
+        userId: mentor.id,
+        title: `Intern Assigned: ${intern.user.fullName} (${intern.internCode})`,
+        message: `HR assigned you as Primary Mentor for ${intern.user.fullName}.`,
+        linkPath: '/dashboard',
+        isRead: false,
+        createdAt: now,
+      },
+    ];
+    if (previousMentorId && previousMentorId !== Number(mentor.id)) {
+      notifications.push({
+        userId: previousMentorId,
+        title: `Mentor Assignment Ended (${intern.internCode})`,
+        message: `${intern.user.fullName} has been reassigned to ${mentor.fullName}.`,
+        linkPath: '/dashboard',
+        isRead: false,
+        createdAt: now,
+      });
+    }
+    await Notification.bulkCreate(notifications).catch(() => {});
+    await notifyHrUsers(
+      `${hadPriorMentor ? 'Mentor Reassigned' : 'Mentor Assigned'} (${intern.internCode})`,
+      `Internal mentor ${mentor.fullName} assigned to ${intern.user.fullName}.`
+    );
+
+    if (intern.approvalStatus === 'approved') {
+      await sendInternMentorAssignedEmail({
+        user: intern.user,
+        intern,
+        mentorName: mentor.fullName,
+        mentorDesignation: mentorDesig,
+        mentorDepartment: mentorDept,
+        mentorEmail: mentor.email,
+        mentorPhone: mentor.phone,
+        createdBy: req.wsUser.id,
+      }).catch(() => {});
+    }
+
+    await recordAuditEvent({
+      req,
+      actorUserId: req.wsUser.id,
+      action: hadPriorMentor ? 'INTERN_MENTOR_REASSIGNED' : 'INTERN_MENTOR_ASSIGNED',
+      targetType: 'intern',
+      targetId: intern.id,
+      details: { internCode: intern.internCode, mentorType: 'internal', previousMentorId, newMentorId: mentor.id, reason },
+    });
+
+    res.redirect(`${basePath}/hr/interns?notice=${encodeURIComponent(`Primary Mentor updated to ${mentor.fullName} for ${intern.internCode}.`)}`);
+  } catch (error) {
+    if (error.status === 400) {
+      return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent(error.message)}`);
+    }
+    next(error);
+  }
+};
+
+exports.extendInternship = async (req, res, next) => {
+  const basePath = req.baseUrl || '';
+  try {
+    const intern = await Intern.findByPk(req.params.id, { include: [{ model: User, as: 'user', attributes: ['id', 'fullName'] }] });
+    const blockReason = getInternMutationBlockReason(intern);
+    if (blockReason) return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent(blockReason)}`);
+
+    const newEndDate = String(req.body.newEndDate || '').trim();
+    const reason = String(req.body.reason || '').trim().slice(0, 500) || 'Internship duration extended by HR';
+    if (!newEndDate || (intern.endDate && newEndDate <= intern.endDate) || newEndDate <= intern.joiningDate) {
+      return res.redirect(`${basePath}/hr/interns?error=New+end+date+must+be+after+the+current+end+date+and+joining+date.`);
+    }
+
+    const previousEndDate = intern.endDate || null;
+    const durationLabel = computeDurationLabel(intern.joiningDate, newEndDate, intern.durationLabel);
+
+    await sequelize.transaction(async (transaction) => {
+      await intern.update({
+        endDate: newEndDate,
+        durationLabel,
+        reminder15dSentAt: null,
+        reminder7dSentAt: null,
+        reminderEndSentAt: null,
+      }, { transaction });
+      await InternLifecycleEvent.create({
+        internId: intern.id,
+        eventType: 'extension',
+        previousEndDate,
+        newEndDate,
+        reason,
+        actorUserId: req.wsUser.id,
+        createdAt: new Date(),
+      }, { transaction });
+    });
+
+    await Notification.create({
+      userId: intern.userId,
+      title: `Internship Extended Until ${newEndDate}`,
+      message: `HR extended your internship end date${previousEndDate ? ` from ${previousEndDate}` : ''} to ${newEndDate}.`,
+      linkPath: '/dashboard',
+      isRead: false,
+      createdAt: new Date(),
+    }).catch(() => {});
+
+    await recordAuditEvent({
+      req,
+      actorUserId: req.wsUser.id,
+      action: 'INTERNSHIP_EXTENDED',
+      targetType: 'intern',
+      targetId: intern.id,
+      details: { internCode: intern.internCode, previousEndDate, newEndDate, durationLabel, reason },
+    });
+
+    res.redirect(`${basePath}/hr/interns?notice=${encodeURIComponent(`Internship ${intern.internCode} extended to ${newEndDate}.`)}`);
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.terminateInternship = async (req, res, next) => {
+  const basePath = req.baseUrl || '';
+  try {
+    const intern = await Intern.findByPk(req.params.id, { include: [{ model: User, as: 'user', attributes: ['id', 'fullName'] }] });
+    const blockReason = getInternMutationBlockReason(intern);
+    if (blockReason) return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent(blockReason)}`);
+
+    const terminationDate = String(req.body.terminationDate || '').trim() || new Date().toISOString().slice(0, 10);
+    const reason = String(req.body.reason || '').trim().slice(0, 500);
+    if (!reason) {
+      return res.redirect(`${basePath}/hr/interns?error=Termination+reason+is+required.`);
+    }
+
+    const previousEndDate = intern.endDate || null;
+    await sequelize.transaction(async (transaction) => {
+      await intern.update({
+        completionStatus: 'dropped',
+        terminationDate,
+        terminationReason: reason,
+        endDate: terminationDate,
+        durationLabel: computeDurationLabel(intern.joiningDate, terminationDate, intern.durationLabel),
+        reminder15dSentAt: new Date(),
+        reminder7dSentAt: new Date(),
+        reminderEndSentAt: new Date(),
+      }, { transaction });
+      await InternLifecycleEvent.create({
+        internId: intern.id,
+        eventType: 'termination',
+        previousEndDate,
+        newEndDate: terminationDate,
+        reason,
+        actorUserId: req.wsUser.id,
+        createdAt: new Date(),
+      }, { transaction });
+    });
+
+    await recordAuditEvent({
+      req,
+      actorUserId: req.wsUser.id,
+      action: 'INTERNSHIP_EARLY_TERMINATED',
+      targetType: 'intern',
+      targetId: intern.id,
+      details: { internCode: intern.internCode, terminationDate, reason },
+    });
+
+    res.redirect(`${basePath}/hr/interns?notice=${encodeURIComponent(`Recorded early termination for ${intern.internCode} effective ${terminationDate}.`)}`);
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.resubmitIntern = async (req, res, next) => {
+  const basePath = req.baseUrl || '';
+  try {
+    const intern = await Intern.findByPk(req.params.id, { include: [{ model: User, as: 'user' }] });
+    if (!intern || !intern.user) return res.redirect(`${basePath}/hr/interns?error=Intern+not+found.`);
+    if (intern.approvalStatus !== 'rejected') {
+      return res.redirect(`${basePath}/hr/interns?error=Only+rejected+intern+records+can+be+resubmitted.`);
+    }
+
+    await sequelize.transaction(async (transaction) => {
+      await intern.update({
+        approvalStatus: 'pending_approval',
+        resubmittedAt: new Date(),
+      }, { transaction });
+      await intern.user.update({ status: 'pending' }, { transaction });
+    });
+
+    await recordAuditEvent({
+      req,
+      actorUserId: req.wsUser.id,
+      action: 'INTERN_RESUBMITTED',
+      targetType: 'intern',
+      targetId: intern.id,
+      details: { internCode: intern.internCode },
+    });
+    await notifySuperAdmins(`Intern Resubmitted (${intern.internCode})`, `${intern.user.fullName} was resubmitted by HR.`);
+
+    res.redirect(`${basePath}/hr/interns?notice=${encodeURIComponent(`Intern ${intern.internCode} resubmitted for Super Admin approval.`)}`);
+  } catch (error) {
     next(error);
   }
 };
@@ -510,6 +1526,13 @@ exports.resendInternWelcome = async (req, res, next) => {
     });
     if (!intern || !intern.user) {
       return res.redirect(`${basePath}/hr/interns?error=Intern+not+found.`);
+    }
+    const blockReason = getInternMutationBlockReason(intern);
+    if (blockReason) {
+      return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent(blockReason)}`);
+    }
+    if (intern.approvalStatus !== 'approved' || intern.user.status !== 'active') {
+      return res.redirect(`${basePath}/hr/interns?error=Cannot+send+welcome+credentials+until+Super+Admin+approves+and+activates+the+account.`);
     }
 
     const tempPassword = generateTemporaryPassword();
@@ -554,13 +1577,31 @@ exports.convertInternToEmployee = async (req, res, next) => {
     if (!intern || !intern.user) {
       return res.redirect(`${basePath}/hr/interns?error=Intern+not+found.`);
     }
+    const blockReason = getInternMutationBlockReason(intern);
+    if (blockReason) {
+      return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent(blockReason)}`);
+    }
     if (intern.completionStatus === 'converted') {
       return res.redirect(`${basePath}/hr/interns?error=Intern+is+already+converted.`);
+    }
+    if (intern.completionStatus === 'dropped') {
+      return res.redirect(`${basePath}/hr/interns?error=Terminated+interns+cannot+be+converted+to+Employee.`);
+    }
+    if (intern.approvalStatus !== 'approved') {
+      return res.redirect(`${basePath}/hr/interns?error=Intern+must+be+approved+before+conversion+to+Employee.`);
+    }
+    const existingEmp = await Employee.findOne({ where: { userId: intern.userId } });
+    if (existingEmp) {
+      return res.redirect(`${basePath}/hr/interns?error=An+Employee+profile+already+exists+for+this+user.`);
     }
 
     const designation = String(req.body.designation || 'Software Engineer').trim().slice(0, 100);
     const departmentName = String(req.body.departmentName || 'Engineering').trim().slice(0, 100);
     const joiningDate = String(req.body.joiningDate || '').trim() || new Date().toISOString().slice(0, 10);
+    const [empRole, intRole] = await Promise.all([
+      Role.findOne({ where: { slug: 'employee' } }),
+      Role.findOne({ where: { slug: 'intern' } }),
+    ]);
 
     const employee = await sequelize.transaction(async (transaction) => {
       const employeeCode = await generateEmployeeCode(sequelize, transaction);
@@ -568,15 +1609,36 @@ exports.convertInternToEmployee = async (req, res, next) => {
         userId: intern.userId,
         employeeCode,
         convertedFromInternId: intern.id,
+        departmentId: intern.departmentId || null,
         departmentName,
         designation,
         employmentType: 'Full-Time',
         phone: intern.phone,
         joiningDate,
         employmentStatus: 'active',
+        approvalStatus: intern.approvalStatus === 'approved' ? 'approved' : 'pending_approval',
+        approvedBy: intern.approvedBy,
+        approvedAt: intern.approvedAt,
       }, { transaction });
 
-      await intern.update({ completionStatus: 'converted' }, { transaction });
+      if (empRole) {
+        await UserRole.findOrCreate({
+          where: { userId: intern.userId, roleId: empRole.id },
+          defaults: { userId: intern.userId, roleId: empRole.id, assignedBy: req.wsUser.id },
+          transaction,
+        });
+      }
+      if (intRole) {
+        await UserRole.destroy({
+          where: { userId: intern.userId, roleId: intRole.id },
+          transaction,
+        });
+      }
+
+      await intern.update({
+        completionStatus: 'converted',
+        endDate: intern.endDate || joiningDate,
+      }, { transaction });
       return created;
     });
 
@@ -595,28 +1657,48 @@ exports.convertInternToEmployee = async (req, res, next) => {
   }
 };
 
-// Employees
+// ==================== EMPLOYEES ====================
 exports.listEmployees = async (req, res, next) => {
   try {
-    const [employees, roles] = await Promise.all([
+    const [employees, roles, departments, designations, managers, shifts] = await Promise.all([
       Employee.findAll({
         include: [
-          { model: User, as: 'user', attributes: ['id', 'username', 'email', 'fullName', 'status'] },
+          {
+            model: User,
+            as: 'user',
+            attributes: ['id', 'username', 'email', 'fullName', 'status'],
+            include: [{ model: Role, as: 'roles', attributes: ['slug', 'name'], through: { attributes: [] } }],
+          },
+          { model: Department, as: 'department', attributes: ['id', 'name', 'code'] },
+          { model: Designation, as: 'designationRef', attributes: ['id', 'name'], required: false },
           { model: User, as: 'reportingManager', attributes: ['id', 'fullName'] },
         ],
         order: [['createdAt', 'DESC']],
         limit: 100,
       }),
       Role.findAll({
-        where: { slug: { [Op.in]: ['hr', 'project_manager', 'team_lead', 'mentor'] } },
+        where: { slug: { [Op.in]: ['hr', 'project_manager', 'team_lead'] } },
         order: [['hierarchyLevel', 'DESC']],
       }),
+      Department.findAll({ where: { isActive: true }, order: [['name', 'ASC']] }),
+      Designation.findAll({ where: { isActive: true }, order: [['name', 'ASC']] }),
+      User.findAll({
+        where: { status: 'active' },
+        include: [{ model: Role, as: 'roles', where: { slug: { [Op.in]: ['super_admin', 'hr', 'project_manager', 'team_lead', 'employee'] } }, required: true, through: { attributes: [] } }],
+        attributes: ['id', 'fullName'],
+        order: [['fullName', 'ASC']],
+      }),
+      Shift.findAll({ where: { isActive: true }, order: [['name', 'ASC']] }),
     ]);
 
     res.render('hr/employees', {
       title: 'Employee Management',
       employees,
       roles,
+      departments,
+      designations,
+      managers,
+      shifts,
       notice: req.query.notice ? String(req.query.notice) : null,
       error: req.query.error ? String(req.query.error) : null,
     });
@@ -629,25 +1711,43 @@ exports.createEmployee = async (req, res, next) => {
   const basePath = req.baseUrl || '';
   const fullName = String(req.body.fullName || '').trim().slice(0, 120);
   const email = String(req.body.email || '').trim().toLowerCase().slice(0, 254);
-  const designation = String(req.body.designation || '').trim().slice(0, 100);
+  const designationId = req.body.designationId ? Number(req.body.designationId) : null;
+  const rawDesignation = String(req.body.designation || req.body.positionTitle || '').trim().slice(0, 100);
+  const canonicalDesig = await resolveCanonicalDesignation({ designationId, positionTitle: rawDesignation, fallbackTitle: null });
+  const designation = canonicalDesig.positionTitle || rawDesignation;
   const joiningDate = String(req.body.joiningDate || '').trim();
-  const roleSlug = String(req.body.roleSlug || 'mentor').trim();
 
   if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !designation || !joiningDate) {
-    return res.redirect(`${basePath}/hr/employees?error=Full+name,+valid+email,+designation,+and+joining+date+are+required.`);
+    return res.redirect(`${basePath}/hr/employees?error=Full+name,+valid+email,+position/designation,+and+joining+date+are+required.`);
   }
 
-  const allowedStaffRoles = ['hr', 'project_manager', 'team_lead', 'mentor'];
-  if (!allowedStaffRoles.includes(roleSlug)) {
-    return res.redirect(`${basePath}/hr/employees?error=Invalid+staff+role+selected.`);
+  const rawExtra = req.body.extraRoles;
+  const requestedExtras = Array.isArray(rawExtra) ? rawExtra : (rawExtra ? [rawExtra] : []);
+  if (requestedExtras.includes('super_admin')) {
+    return res.status(403).render('error', {
+      title: 'Restricted Role',
+      statusCode: 403,
+      message: 'HR cannot grant the super_admin role.',
+    });
   }
+
+  const allowedExtras = new Set(['hr', 'project_manager', 'team_lead']);
+  const validExtras = requestedExtras.map((r) => String(r).trim()).filter((r) => allowedExtras.has(r));
 
   try {
-    const role = await Role.findOne({ where: { slug: roleSlug } });
-    if (!role) return res.redirect(`${basePath}/hr/employees?error=Role+not+found.`);
+    const allRoleSlugs = Array.from(new Set(['employee', ...validExtras]));
+    const dbRoles = await Role.findAll({ where: { slug: { [Op.in]: allRoleSlugs } } });
+    if (!dbRoles.some((r) => r.slug === 'employee')) {
+      return res.redirect(`${basePath}/hr/employees?error=Base+employee+role+is+missing.`);
+    }
 
-    const tempPassword = generateTemporaryPassword();
-    const passwordHash = await hashPassword(tempPassword);
+    const departmentId = req.body.departmentId ? Number(req.body.departmentId) : null;
+    const reportingManagerId = req.body.reportingManagerId ? Number(req.body.reportingManagerId) : null;
+    const shiftId = req.body.shiftId ? Number(req.body.shiftId) : null;
+    const dept = departmentId ? await Department.findByPk(departmentId) : null;
+
+    const placeholderPassword = generateTemporaryPassword();
+    const passwordHash = await hashPassword(placeholderPassword);
     const phone = String(req.body.phone || '').trim().slice(0, 32) || null;
 
     const { user, employee } = await sequelize.transaction(async (transaction) => {
@@ -661,61 +1761,167 @@ exports.createEmployee = async (req, res, next) => {
       const employeeCode = await generateEmployeeCode(sequelize, transaction);
       const username = await generateUniqueUsername(fullName, transaction);
 
+      // Employee starts pending until Super Admin approves
       const createdUser = await User.create({
         username,
         email,
         fullName,
         phone,
         passwordHash,
-        status: 'active',
+        status: 'pending',
         mustChangePassword: true,
-        tempPasswordExpiresAt: getTempExpiry(),
+        tempPasswordExpiresAt: null,
       }, { transaction });
 
-      await UserRole.create({
-        userId: createdUser.id,
-        roleId: role.id,
-        assignedBy: req.wsUser.id,
-      }, { transaction });
+      for (const r of dbRoles) {
+        await UserRole.create({
+          userId: createdUser.id,
+          roleId: r.id,
+          assignedBy: req.wsUser.id,
+        }, { transaction });
+      }
 
       const createdEmployee = await Employee.create({
         userId: createdUser.id,
         employeeCode,
-        departmentName: String(req.body.departmentName || '').trim().slice(0, 100) || null,
+        departmentId: dept ? dept.id : null,
+        departmentName: dept ? dept.name : null,
+        designationId: canonicalDesig.designationId,
+        positionTitle: canonicalDesig.positionTitle || designation,
         designation,
+        reportingManagerId,
         employmentType: ['Full-Time', 'Part-Time', 'Contract', 'Probation'].includes(req.body.employmentType)
           ? req.body.employmentType
           : 'Full-Time',
         phone,
         joiningDate,
         employmentStatus: 'active',
+        approvalStatus: 'pending_approval',
       }, { transaction });
 
-      return { user: createdUser, employee: createdEmployee };
-    });
+      if (shiftId) {
+        const shift = await Shift.findOne({ where: { id: shiftId, isActive: true }, transaction });
+        if (shift) {
+          await UserShiftAssignment.create({
+            userId: createdUser.id,
+            shiftId: shift.id,
+            previousShiftId: null,
+            effectiveDate: joiningDate,
+            endDate: null,
+            changedBy: req.wsUser.id,
+            reason: 'Initial onboarding shift assignment',
+            createdAt: new Date(),
+          }, { transaction });
+        }
+      }
 
-    const mailResult = await sendEmployeeWelcomeEmail({
-      user,
-      employee,
-      tempPassword,
-      createdBy: req.wsUser.id,
-      ttlHours: TEMP_PASSWORD_TTL_HOURS,
+      return { user: createdUser, employee: createdEmployee };
     });
 
     await recordAuditEvent({
       req,
       actorUserId: req.wsUser.id,
-      action: 'EMPLOYEE_CREATED',
+      action: 'EMPLOYEE_SUBMITTED_FOR_APPROVAL',
       targetType: 'employee',
       targetId: employee.id,
-      details: { employeeCode: employee.employeeCode, role: roleSlug, emailStatus: mailResult.status },
+      details: { employeeCode: employee.employeeCode, roles: allRoleSlugs, approvalStatus: 'pending_approval' },
     });
 
-    res.redirect(`${basePath}/hr/employees?notice=${encodeURIComponent(`Employee ${employee.employeeCode} created (email: ${mailResult.status}).`)}`);
+    await notifySuperAdmins(
+      `Pending Employee Approval (${employee.employeeCode})`,
+      `${user.fullName} (${designation}) has been submitted by HR for Super Admin approval.`
+    );
+
+    res.redirect(`${basePath}/hr/employees?notice=${encodeURIComponent(`Employee ${employee.employeeCode} created and submitted for Super Admin approval.`)}`);
   } catch (error) {
     if (error.status === 409) {
       return res.redirect(`${basePath}/hr/employees?error=${encodeURIComponent(error.message)}`);
     }
+    next(error);
+  }
+};
+
+exports.updateEmployeeMaster = async (req, res, next) => {
+  const basePath = req.baseUrl || '';
+  try {
+    const employee = await Employee.findByPk(req.params.id);
+    if (!employee) return res.redirect(`${basePath}/hr/employees?error=Employee+not+found.`);
+
+    const departmentId = req.body.departmentId ? Number(req.body.departmentId) : employee.departmentId;
+    const dept = departmentId ? await Department.findByPk(departmentId) : null;
+    const canonicalDesig = await resolveCanonicalDesignation({
+      designationId: req.body.designationId,
+      positionTitle: req.body.positionTitle || req.body.designation,
+      fallbackTitle: employee.positionTitle || employee.designation,
+    });
+    const reportingManagerId = req.body.reportingManagerId !== undefined
+      ? (req.body.reportingManagerId ? Number(req.body.reportingManagerId) : null)
+      : employee.reportingManagerId;
+    const employmentStatus = ['active', 'on_leave', 'resigned', 'terminated'].includes(req.body.employmentStatus)
+      ? req.body.employmentStatus
+      : employee.employmentStatus;
+
+    const prev = {
+      departmentId: employee.departmentId,
+      designationId: employee.designationId,
+      designation: employee.designation,
+      employmentStatus: employee.employmentStatus,
+    };
+
+    await employee.update({
+      departmentId: dept ? dept.id : null,
+      departmentName: dept ? dept.name : null,
+      designationId: canonicalDesig.designationId,
+      positionTitle: canonicalDesig.positionTitle,
+      designation: canonicalDesig.positionTitle || employee.designation,
+      reportingManagerId,
+      employmentStatus,
+    });
+
+    await recordAuditEvent({
+      req,
+      actorUserId: req.wsUser.id,
+      action: 'EMPLOYEE_MASTER_UPDATED',
+      targetType: 'employee',
+      targetId: employee.id,
+      details: { previous: prev, updated: { departmentId: employee.departmentId, designationId: employee.designationId, designation: employee.designation, employmentStatus } },
+    });
+
+    res.redirect(`${basePath}/hr/employees?notice=${encodeURIComponent(`Updated master profile for ${employee.employeeCode}.`)}`);
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.resubmitEmployee = async (req, res, next) => {
+  const basePath = req.baseUrl || '';
+  try {
+    const employee = await Employee.findByPk(req.params.id, { include: [{ model: User, as: 'user' }] });
+    if (!employee || !employee.user) return res.redirect(`${basePath}/hr/employees?error=Employee+not+found.`);
+    if (employee.approvalStatus !== 'rejected') {
+      return res.redirect(`${basePath}/hr/employees?error=Only+rejected+employee+records+can+be+resubmitted.`);
+    }
+
+    await sequelize.transaction(async (transaction) => {
+      await employee.update({
+        approvalStatus: 'pending_approval',
+        resubmittedAt: new Date(),
+      }, { transaction });
+      await employee.user.update({ status: 'pending' }, { transaction });
+    });
+
+    await recordAuditEvent({
+      req,
+      actorUserId: req.wsUser.id,
+      action: 'EMPLOYEE_RESUBMITTED',
+      targetType: 'employee',
+      targetId: employee.id,
+      details: { employeeCode: employee.employeeCode },
+    });
+    await notifySuperAdmins(`Employee Resubmitted (${employee.employeeCode})`, `${employee.user.fullName} was resubmitted by HR.`);
+
+    res.redirect(`${basePath}/hr/employees?notice=${encodeURIComponent(`Employee ${employee.employeeCode} resubmitted for Super Admin approval.`)}`);
+  } catch (error) {
     next(error);
   }
 };

@@ -1,0 +1,84 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'Daily Scrum Updates', breadcrumb: 'Work & Delivery / Daily Scrum' }) %>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel" style="border-radius:16px;">
+        <div class="ws-panel-head">
+          <h2>Submit / Update My Daily Scrum (<%= selectedDate %>)</h2>
+          <p>One update per user, team, sprint, and date. Share Yesterday's progress, Today's plan, and any Blockers.</p>
+        </div>
+        <form method="post" action="<%= wsBasePath %>/work/scrum" class="ws-form-grid">
+          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+          <label class="ws-field"><span>Project *</span>
+            <select name="projectId" required>
+              <option value="">Select project...</option>
+              <% scope.projects.forEach((p) => { %><option value="<%= p.id %>"><%= p.projectCode %> — <%= p.name %></option><% }) %>
+            </select>
+          </label>
+          <label class="ws-field"><span>Team (if team-scoped)</span>
+            <select name="teamId">
+              <option value="">Project-Wide</option>
+              <% scope.teams.forEach((t) => { %><option value="<%= t.id %>" <%= selectedTeamId === t.id ? 'selected' : '' %>><%= t.name %></option><% }) %>
+            </select>
+          </label>
+          <label class="ws-field"><span>Sprint (optional)</span>
+            <select name="sprintId">
+              <option value="">No Sprint</option>
+              <% sprints.forEach((s) => { %><option value="<%= s.id %>"><%= s.sprintCode %> — <%= s.name %></option><% }) %>
+            </select>
+          </label>
+          <label class="ws-field"><span>Scrum Date *</span><input type="date" name="scrumDate" value="<%= selectedDate %>" required></label>
+          <label class="ws-field"><span>Linked Task (optional)</span>
+            <select name="linkedTaskId">
+              <option value="">None</option>
+              <% myTasks.forEach((tk) => { %><option value="<%= tk.id %>"><%= tk.taskCode %> — <%= tk.title %></option><% }) %>
+            </select>
+          </label>
+          <label class="ws-field" style="grid-column:1 / -1;"><span>Yesterday: What did I complete? *</span><textarea name="yesterday" rows="2" required placeholder="Completed tasks, PRs, fixes..."></textarea></label>
+          <label class="ws-field" style="grid-column:1 / -1;"><span>Today: What will I work on? *</span><textarea name="today" rows="2" required placeholder="Planned deliverables and milestones..."></textarea></label>
+          <label class="ws-field" style="grid-column:1 / -1;"><span>Blockers: What is preventing progress?</span><textarea name="blockers" rows="2" placeholder="Leave blank if no blockers"></textarea></label>
+          <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Save Daily Scrum Update</button></div>
+        </form>
+      </section>
+
+      <section class="ws-panel" style="border-radius:16px;">
+        <div class="ws-panel-head">
+          <h2>Team Daily Scrum Feed</h2>
+          <form method="get" action="<%= wsBasePath %>/work/scrum" class="ws-filter-bar">
+            <input type="date" name="date" value="<%= selectedDate %>">
+            <select name="teamId">
+              <option value="">All Authorized Teams</option>
+              <% scope.teams.forEach((t) => { %><option value="<%= t.id %>" <%= selectedTeamId === t.id ? 'selected' : '' %>><%= t.name %></option><% }) %>
+            </select>
+            <button type="submit" class="ws-btn ws-btn-secondary">Filter</button>
+          </form>
+        </div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Member</th><th>Project / Team</th><th>Yesterday</th><th>Today</th><th>Blockers</th><th>Task</th></tr></thead>
+            <tbody>
+              <% if (!updates.length) { %><tr><td colspan="6" class="ws-empty">No Daily Scrum updates recorded for <%= selectedDate %>.</td></tr><% } %>
+              <% updates.forEach((u) => { const usr = userMap.get(Number(u.userId)); const prj = projMap.get(Number(u.projectId)); const tm = u.teamId ? teamMap.get(Number(u.teamId)) : null; const ltk = u.linkedTaskId ? taskMap.get(Number(u.linkedTaskId)) : null; %>
+                <tr>
+                  <td><strong><%= usr ? usr.fullName : 'Member' %></strong></td>
+                  <td><%= prj ? prj.projectCode : '—' %><% if (tm) { %><br><small class="ws-muted"><%= tm.name %></small><% } %></td>
+                  <td><%= u.yesterday %></td>
+                  <td><%= u.today %></td>
+                  <td><%= u.blockers || 'None' %></td>
+                  <td><% if (ltk) { %><a href="<%= wsBasePath %>/work/tasks/<%= ltk.id %>"><code><%= ltk.taskCode %></code></a><% } else { %>—<% } %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

@@ -1,0 +1,232 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'Notification Control Center', breadcrumb: 'Communication / Notification Control' }) %>
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div>
+            <h2>Compose Notification</h2>
+            <p>Send targeted in-app and optional email notifications with validated links.</p>
+          </div>
+          <span class="ws-badge is-info" id="notifSelectedCount">0 selected</span>
+        </div>
+        <form method="post" action="<%= wsBasePath %>/notifications/direct" class="ws-form-grid">
+          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+          <input type="hidden" name="returnTo" value="<%= wsBasePath %>/admin/notifications">
+
+          <div class="ws-field"><label for="ncTitle">Notification Title *</label><input id="ncTitle" type="text" name="title" required maxlength="180" placeholder="Quarterly Governance Review"></div>
+          <div class="ws-field"><label for="ncPriority">Priority</label><select id="ncPriority" name="priority"><option value="Normal">Normal</option><option value="High">High</option><option value="Urgent">Urgent</option></select></div>
+          <div class="ws-field"><label for="ncScope">Recipient Scope</label>
+            <select id="ncScope" name="targetScope">
+              <option value="direct">Selected Recipients</option>
+              <option value="team">Team</option>
+              <option value="department">Department</option>
+              <option value="company">Company-Wide (All Active)</option>
+            </select>
+          </div>
+          <div class="ws-field"><label for="ncLink">Primary Destination Path</label><input id="ncLink" type="text" name="linkPath" value="/notifications" placeholder="/admin/projects"></div>
+
+          <div class="ws-field"><label for="ncTeam">Team (if Team scope)</label><select id="ncTeam" name="targetTeamId"><option value="">—</option><% teams.forEach((t) => { %><option value="<%= t.id %>"><%= t.name %></option><% }) %></select></div>
+          <div class="ws-field"><label for="ncDept">Department (if Dept scope)</label><select id="ncDept" name="targetDepartmentId"><option value="">—</option><% departments.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %></select></div>
+
+          <div class="ws-field" style="grid-column:1 / -1;">
+            <label for="notifUserSearch">Search &amp; Select Recipients</label>
+            <div class="ws-inline-form" style="margin-bottom:8px;">
+              <input type="search" id="notifUserSearch" placeholder="Search users by name or username...">
+              <button type="button" id="notifSelectVisible" class="ws-btn ws-btn-sm ws-btn-secondary">Select Visible</button>
+              <button type="button" id="notifClearUsers" class="ws-btn ws-btn-sm ws-btn-ghost">Clear Selection</button>
+            </div>
+            <div id="notifSelectedChips" class="ws-chip-row" style="margin-bottom:8px;"></div>
+            <div id="notifUserList" class="ws-user-picker">
+              <% users.forEach((u) => { %>
+                <label class="ws-user-option">
+                  <input type="checkbox" name="recipientUserIds" value="<%= u.id %>" data-label="<%= u.fullName %>">
+                  <span><strong><%= u.fullName %></strong> <small>@<%= u.username %></small></span>
+                </label>
+              <% }) %>
+            </div>
+          </div>
+
+          <div class="ws-field" style="grid-column:1 / -1;">
+            <label for="ncMsg">Message *</label>
+            <textarea id="ncMsg" name="message" rows="3" required maxlength="500" placeholder="Write clear, actionable notification details..."></textarea>
+          </div>
+
+          <div class="ws-field" style="grid-column:1 / -1;">
+            <label>Attached Links (http/https or /path only)</label>
+            <div id="notifLinksContainer" class="ws-links-stack">
+              <div class="ws-link-row">
+                <input type="text" name="linkTitles" placeholder="Link Title (e.g. View Project)">
+                <input type="text" name="linkUrls" placeholder="https://... or /admin/projects">
+                <button type="button" class="ws-btn ws-btn-sm ws-btn-ghost ws-remove-link-btn">Remove</button>
+              </div>
+            </div>
+            <button type="button" id="notifAddLinkBtn" class="ws-btn ws-btn-sm ws-btn-secondary" style="margin-top:8px; align-self:flex-start;">+ Add Another Link</button>
+          </div>
+
+          <div class="ws-field" style="grid-column:1 / -1;">
+            <label class="ws-check-inline"><input type="checkbox" name="sendEmail" value="1"> Also enqueue Email delivery via Central SMTP</label>
+          </div>
+          <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Send Notification</button></div>
+        </form>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div>
+            <h2>Sent Notification History &amp; Archive</h2>
+            <p>View, edit (sender only), soft-delete/archive (sender or Super Admin), and inspect edit &amp; deletion history.</p>
+          </div>
+        </div>
+
+        <div class="ws-tabs">
+          <button type="button" class="ws-tab-btn is-active" data-tab-group="notifHistory" data-tab-target="notifActivePanel">Active Sent (<%= sentNotifications.length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="notifHistory" data-tab-target="notifArchivedPanel">Archived / Deleted (<%= archivedNotifications.length %>)</button>
+        </div>
+
+        <div id="notifActivePanel" data-tab-panel-group="notifHistory">
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Sent (IST)</th><th>Notification</th><th>Sender → Recipient</th><th>Priority</th><th>Delivery</th><th>Actions</th></tr></thead>
+              <tbody>
+                <% sentNotifications.forEach((n) => {
+                  const ist = new Date(n.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true });
+                  const historyJson = JSON.stringify(n.editHistoryJson || []);
+                %>
+                  <tr>
+                    <td><small><%= ist %></small></td>
+                    <td>
+                      <strong><%= n.title %></strong><br><small><%= n.message %></small>
+                      <% if (Array.isArray(n.linksJson) && n.linksJson.length) { %>
+                        <div class="ws-chip-row" style="margin-top:6px;">
+                          <% n.linksJson.forEach((lk) => { %><a href="<%= lk.url %>" class="ws-chip"><%= lk.title %></a><% }) %>
+                        </div>
+                      <% } %>
+                    </td>
+                    <td><%= n.sender ? n.sender.fullName : '—' %> → <%= n.user ? n.user.fullName : n.userId %></td>
+                    <td><span class="ws-badge is-<%= n.priority === 'Urgent' ? 'danger' : (n.priority === 'High' ? 'warn' : 'info') %>"><%= n.priority %></span></td>
+                    <td><%= n.isRead ? 'Read' : 'Unread' %> · <%= n.deliveryStatus || 'InApp' %></td>
+                    <td>
+                      <div class="ws-inline-actions">
+                        <button type="button" class="ws-btn ws-btn-sm ws-btn-ghost ws-notif-view-btn"
+                          data-title="<%= n.title %>"
+                          data-message="<%= n.message %>"
+                          data-sender="<%= n.sender ? n.sender.fullName : '—' %>"
+                          data-recipient="<%= n.user ? n.user.fullName : n.userId %>"
+                          data-created="<%= ist %>"
+                          data-priority="<%= n.priority %>">View</button>
+                        <% if (n.senderUserId === wsUser.id) { %>
+                          <button type="button" class="ws-btn ws-btn-sm ws-btn-secondary ws-notif-edit-btn"
+                            data-action="<%= wsBasePath %>/notifications/<%= n.id %>/edit"
+                            data-title="<%= n.title %>"
+                            data-message="<%= n.message %>"
+                            data-priority="<%= n.priority %>">Edit</button>
+                        <% } %>
+                        <button type="button" class="ws-btn ws-btn-sm ws-btn-ghost ws-notif-history-btn"
+                          data-created="<%= ist %>"
+                          data-history='<%= historyJson %>'>History (<%= n.editCount || 0 %>)</button>
+                        <% if (n.senderUserId === wsUser.id || wsUser.roles.includes('super_admin')) { %>
+                          <button type="button" class="ws-btn ws-btn-sm ws-btn-danger ws-notif-delete-btn"
+                            data-action="<%= wsBasePath %>/notifications/<%= n.id %>/delete"
+                            data-title="<%= n.title %>">Delete</button>
+                        <% } %>
+                      </div>
+                    </td>
+                  </tr>
+                <% }) %>
+                <% if (!sentNotifications.length) { %><tr><td colspan="6" class="ws-empty">No active sent notifications recorded yet.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="notifArchivedPanel" data-tab-panel-group="notifHistory" hidden>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Original Sent (IST)</th><th>Notification</th><th>Sender → Recipient</th><th>Deleted By &amp; Time</th><th>Reason</th><th>History</th></tr></thead>
+              <tbody>
+                <% archivedNotifications.forEach((n) => {
+                  const ist = new Date(n.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true });
+                  const delIst = n.deletedAt ? new Date(n.deletedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true }) : '—';
+                  const historyJson = JSON.stringify(n.editHistoryJson || []);
+                %>
+                  <tr>
+                    <td><small><%= ist %></small></td>
+                    <td><strong><%= n.title %></strong><br><small><%= n.message %></small></td>
+                    <td><%= n.sender ? n.sender.fullName : '—' %> → <%= n.user ? n.user.fullName : n.userId %></td>
+                    <td><strong><%= n.deletedByUser ? n.deletedByUser.fullName : n.deletedBy %></strong><br><small><%= delIst %></small></td>
+                    <td><%= n.deleteReason || '—' %></td>
+                    <td>
+                      <button type="button" class="ws-btn ws-btn-sm ws-btn-ghost ws-notif-history-btn"
+                        data-created="<%= ist %>"
+                        data-deleted-at="<%= delIst %>"
+                        data-deleted-by="<%= n.deletedByUser ? n.deletedByUser.fullName : n.deletedBy %>"
+                        data-delete-reason="<%= n.deleteReason || '' %>"
+                        data-history='<%= historyJson %>'>History</button>
+                    </td>
+                  </tr>
+                <% }) %>
+                <% if (!archivedNotifications.length) { %><tr><td colspan="6" class="ws-empty">No archived or deleted notifications.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- View Notification Modal -->
+<div class="ws-modal-backdrop" id="notifViewModal" hidden>
+  <div class="ws-modal" role="dialog" aria-modal="true" aria-labelledby="nvTitle">
+    <div class="ws-modal-head"><h3 id="nvTitle">Notification</h3><button type="button" class="ws-btn ws-btn-sm ws-btn-ghost" data-close-overlay>Close</button></div>
+    <p id="nvMeta" class="ws-help" style="margin-bottom:12px;"></p>
+    <p id="nvMessage" style="white-space:pre-wrap;"></p>
+  </div>
+</div>
+
+<!-- Edit Notification Modal -->
+<div class="ws-modal-backdrop" id="notifEditModal" hidden>
+  <div class="ws-modal" role="dialog" aria-modal="true">
+    <div class="ws-modal-head"><h3>Edit Notification</h3><button type="button" class="ws-btn ws-btn-sm ws-btn-ghost" data-close-overlay>Cancel</button></div>
+    <form id="neForm" method="post" action="" class="ws-form">
+      <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+      <input type="hidden" name="returnTo" value="<%= wsBasePath %>/admin/notifications">
+      <div class="ws-field"><label for="neTitle">Title *</label><input id="neTitle" type="text" name="title" required maxlength="180"></div>
+      <div class="ws-field"><label for="nePriority">Priority</label><select id="nePriority" name="priority"><option value="Normal">Normal</option><option value="High">High</option><option value="Important">Important</option><option value="Urgent">Urgent</option></select></div>
+      <div class="ws-field"><label for="neMessage">Message *</label><textarea id="neMessage" name="message" rows="3" required maxlength="500"></textarea></div>
+      <button type="submit" class="ws-btn ws-btn-primary">Save Changes</button>
+    </form>
+  </div>
+</div>
+
+<!-- Soft-Delete Confirmation Modal -->
+<div class="ws-modal-backdrop" id="notifDeleteModal" hidden>
+  <div class="ws-modal" role="dialog" aria-modal="true">
+    <div class="ws-modal-head"><h3>Archive / Delete Notification</h3><button type="button" class="ws-btn ws-btn-sm ws-btn-ghost" data-close-overlay>Cancel</button></div>
+    <p class="ws-help" style="margin-bottom:12px;">Are you sure you want to archive <strong id="ndTitle"></strong>? The record, sender, recipients, and edit history will be preserved in the Audit Trail.</p>
+    <form id="ndForm" method="post" action="" class="ws-form">
+      <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+      <input type="hidden" name="returnTo" value="<%= wsBasePath %>/admin/notifications">
+      <div class="ws-field"><label for="ndReason">Reason (optional)</label><input id="ndReason" type="text" name="deleteReason" maxlength="255" placeholder="e.g. Superseded by updated notice"></div>
+      <div class="ws-inline-actions">
+        <button type="submit" class="ws-btn ws-btn-danger">Confirm Archive / Delete</button>
+        <button type="button" class="ws-btn ws-btn-ghost" data-close-overlay>Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- History Modal -->
+<div class="ws-modal-backdrop" id="notifHistoryModal" hidden>
+  <div class="ws-modal" role="dialog" aria-modal="true">
+    <div class="ws-modal-head"><h3>Notification Audit History</h3><button type="button" class="ws-btn ws-btn-sm ws-btn-ghost" data-close-overlay>Close</button></div>
+    <div id="nhBody"></div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

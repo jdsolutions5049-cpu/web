@@ -1,0 +1,59 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">External Delivery</span>
+        <h1>Client Management</h1>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% if (typeof canCreateClient === 'undefined' || canCreateClient) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head">
+            <h2>Add Client</h2>
+            <p>Client onboarding is managed by Super Admin and HR. Project Managers can view clients for their assigned projects.</p>
+          </div>
+          <form method="post" action="<%= wsBasePath %>/work/clients" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field"><span>Company Name *</span><input type="text" name="companyName" required></label>
+            <label class="ws-field"><span>Contact Person *</span><input type="text" name="contactName" required></label>
+            <label class="ws-field"><span>Contact Email</span><input type="email" name="contactEmail"></label>
+            <label class="ws-field"><span>Contact Phone</span><input type="text" name="contactPhone"></label>
+            <label class="ws-field"><span>Industry</span><input type="text" name="industry" placeholder="e.g. FinTech, Manufacturing"></label>
+            <label class="ws-field"><span>Notes</span><input type="text" name="notes"></label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Create Client</button></div>
+          </form>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Client Directory</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Code</th><th>Company</th><th>Contact</th><th>Industry</th><th>Status</th></tr></thead>
+            <tbody>
+              <% if (!clients.length) { %><tr><td colspan="5" class="ws-empty">No clients registered yet.</td></tr><% } %>
+              <% clients.forEach((c) => { %>
+                <tr>
+                  <td><code><%= c.clientCode %></code></td>
+                  <td><strong><%= c.companyName %></strong></td>
+                  <td><%= c.contactName %><br><small><%= c.contactEmail || '' %> <%= c.contactPhone || '' %></small></td>
+                  <td><%= c.industry || '—' %></td>
+                  <td><span class="ws-badge is-success"><%= c.status %></span></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

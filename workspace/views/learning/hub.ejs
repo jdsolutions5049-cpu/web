@@ -1,0 +1,100 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Knowledge Base</span>
+        <h1>Learning &amp; Knowledge Hub</h1>
+      </div>
+      <div class="ws-topbar-meta"><span>Completed: <strong><%= completedCount %> / <%= resources.length %></strong></span></div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% if (canManageResources) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Add Learning Resource</h2></div>
+          <form method="post" action="<%= wsBasePath %>/learning" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field"><span>Title *</span><input type="text" name="title" required></label>
+            <label class="ws-field">
+              <span>Category</span>
+              <select name="category">
+                <% categories.forEach((c) => { %><option value="<%= c %>"><%= c %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Type</span>
+              <select name="resourceType">
+                <% resourceTypes.forEach((rt) => { %><option value="<%= rt %>"><%= rt %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Domain</span>
+              <select name="domainId">
+                <option value="">All Domains</option>
+                <% domains.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field"><span>Resource URL</span><input type="url" name="url" placeholder="https://..."></label>
+            <label class="ws-field" style="display:flex;align-items:center;gap:8px;">
+              <input type="checkbox" name="isMandatory" style="width:auto;">
+              <span>Mandatory for Onboarding</span>
+            </label>
+            <label class="ws-field" style="grid-column: 1 / -1;"><span>Summary</span><textarea name="summary" rows="2"></textarea></label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Publish Resource</button></div>
+          </form>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Courses, Guidelines &amp; Study Material</h2>
+          <form method="get" action="<%= wsBasePath %>/learning" class="ws-filter-bar">
+            <select name="category">
+              <option value="">All Categories</option>
+              <% categories.forEach((c) => { %><option value="<%= c %>" <%= categoryFilter === c ? 'selected' : '' %>><%= c %></option><% }) %>
+            </select>
+            <button type="submit" class="ws-btn ws-btn-secondary">Filter</button>
+          </form>
+        </div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Resource</th><th>Category / Type</th><th>My Progress</th><th>Update</th></tr></thead>
+            <tbody>
+              <% if (!resources.length) { %><tr><td colspan="4" class="ws-empty">No learning resources published yet.</td></tr><% } %>
+              <% resources.forEach((r) => { const st = progressMap.get(r.id) || 'Not Started'; %>
+                <tr>
+                  <td>
+                    <strong><%= r.title %></strong>
+                    <% if (r.isMandatory) { %> <span class="ws-badge is-warn">Mandatory</span><% } %><br>
+                    <small><%= r.summary || '' %></small>
+                    <% if (r.url) { %><br><a href="<%= r.url %>" target="_blank" rel="noopener noreferrer" style="color:var(--ws-cyan-dark);font-weight:700;">Open Link</a><% } %>
+                  </td>
+                  <td><%= r.category %><br><small><%= r.resourceType %><%= r.domain ? ` • ${r.domain.name}` : '' %></small></td>
+                  <td><span class="ws-badge is-<%= st === 'Completed' ? 'success' : (st === 'In Progress' ? 'info' : 'warn') %>"><%= st %></span></td>
+                  <td>
+                    <form method="post" action="<%= wsBasePath %>/learning/<%= r.id %>/progress" class="ws-inline-form">
+                      <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                      <select name="status">
+                        <option value="Not Started" <%= st === 'Not Started' ? 'selected' : '' %>>Not Started</option>
+                        <option value="In Progress" <%= st === 'In Progress' ? 'selected' : '' %>>In Progress</option>
+                        <option value="Completed" <%= st === 'Completed' ? 'selected' : '' %>>Completed</option>
+                      </select>
+                      <button type="submit" class="ws-btn ws-btn-sm">Save</button>
+                    </form>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

@@ -1,0 +1,122 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">HR Shift Administration</span>
+        <h1>Shifts &amp; Individual Assignments</h1>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Create Shift</h2></div>
+        <form method="post" action="<%= wsBasePath %>/hr/shifts" class="ws-form-grid">
+          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+          <label class="ws-field"><span>Shift Name *</span><input type="text" name="name" required placeholder="e.g. Standard Day Shift"></label>
+          <label class="ws-field"><span>Start Time (HH:MM) *</span><input type="time" name="startTime" required></label>
+          <label class="ws-field"><span>End Time (HH:MM) *</span><input type="time" name="endTime" required></label>
+          <label class="ws-field"><span>Grace Minutes</span><input type="number" name="graceMinutes" min="0" max="180" value="15"></label>
+          <label class="ws-field"><span>Break Policy Note</span><input type="text" name="breakPolicyNote" placeholder="e.g. 45 min lunch + 15 min tea"></label>
+          <div class="ws-field" style="grid-column:1/-1;">
+            <span>Working Days *</span>
+            <div class="ws-chip-row">
+              <% weekdays.forEach((d) => { %>
+                <label style="display:inline-flex;align-items:center;gap:6px;">
+                  <input type="checkbox" name="workingDays" value="<%= d %>" <%= ['Mon','Tue','Wed','Thu','Fri'].includes(d) ? 'checked' : '' %>>
+                  <span><%= d %></span>
+                </label>
+              <% }) %>
+            </div>
+          </div>
+          <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Create Shift</button></div>
+        </form>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Assign Individual Shift (Employees &amp; Interns)</h2>
+          <form method="get" action="<%= wsBasePath %>/hr/shifts" class="ws-filter-bar">
+            <input type="text" name="userQ" value="<%= userQ %>" placeholder="Filter users by name/email">
+            <button type="submit" class="ws-btn ws-btn-secondary">Filter Users</button>
+          </form>
+        </div>
+        <form method="post" action="<%= wsBasePath %>/hr/shifts/assign" class="ws-form-grid">
+          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+          <label class="ws-field">
+            <span>Employee / Intern *</span>
+            <select name="userId" required>
+              <option value="">Select user</option>
+              <% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %> (@<%= u.username %>)</option><% }) %>
+            </select>
+          </label>
+          <label class="ws-field">
+            <span>Shift *</span>
+            <select name="shiftId" required>
+              <option value="">Select active shift</option>
+              <% activeShifts.forEach((s) => { %><option value="<%= s.id %>"><%= s.name %> (<%= s.startTime %> - <%= s.endTime %>)</option><% }) %>
+            </select>
+          </label>
+          <label class="ws-field"><span>Effective Date *</span><input type="date" name="effectiveDate" required></label>
+          <label class="ws-field"><span>Reason for Assignment / Change *</span><input type="text" name="reason" required placeholder="e.g. Onboarding shift or team schedule change"></label>
+          <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Assign Shift</button></div>
+        </form>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Configured Shifts</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Name</th><th>Timing</th><th>Grace</th><th>Working Days</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+              <% if (!shifts.length) { %><tr><td colspan="6" class="ws-empty">No shifts configured yet.</td></tr><% } %>
+              <% shifts.forEach((s) => { %>
+                <tr>
+                  <td><strong><%= s.name %></strong><br><small><%= s.breakPolicyNote || '' %></small></td>
+                  <td><%= s.startTime %> – <%= s.endTime %></td>
+                  <td><%= s.graceMinutes %> min</td>
+                  <td><%= Array.isArray(s.workingDays) ? s.workingDays.join(', ') : '' %></td>
+                  <td><span class="ws-badge is-<%= s.isActive ? 'success' : 'danger' %>"><%= s.isActive ? 'Active' : 'Inactive' %></span></td>
+                  <td>
+                    <form method="post" action="<%= wsBasePath %>/hr/shifts/<%= s.id %>/toggle">
+                      <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                      <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary"><%= s.isActive ? 'Deactivate' : 'Activate' %></button>
+                    </form>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Shift Assignment History</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>User</th><th>Assigned Shift</th><th>Previous Shift</th><th>Effective</th><th>Changed By</th><th>Reason</th></tr></thead>
+            <tbody>
+              <% if (!assignments.length) { %><tr><td colspan="6" class="ws-empty">No shift assignments recorded yet.</td></tr><% } %>
+              <% assignments.forEach((a) => { %>
+                <tr>
+                  <td><strong><%= a.user ? a.user.fullName : '—' %></strong></td>
+                  <td><%= a.shift ? `${a.shift.name} (${a.shift.startTime}-${a.shift.endTime})` : '—' %></td>
+                  <td><%= a.previousShift ? a.previousShift.name : 'Initial' %></td>
+                  <td><%= a.effectiveDate %><%= a.endDate ? ` → ${a.endDate}` : ' (Current)' %></td>
+                  <td><%= a.changer ? a.changer.fullName : '—' %></td>
+                  <td><%= a.reason || '—' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

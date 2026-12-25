@@ -1,0 +1,175 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'Leave Management', breadcrumb: 'People Operations / Leaves' }) %>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Apply for Leave</h2>
+          <p>Intern, Employee, Mentor, Team Lead, and PM requests route to HR. HR requests route to Super Admin. Super Admin leave is self-declared (Recorded).</p>
+        </div>
+        <form method="post" action="<%= wsBasePath %>/hr/leaves" class="ws-form-grid">
+          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+          <label class="ws-field">
+            <span>Leave Type</span>
+            <select name="leaveType">
+              <option value="Casual">Casual</option>
+              <option value="Sick">Sick</option>
+              <option value="Academic">Academic / Exam</option>
+              <option value="Emergency">Emergency</option>
+              <option value="Unpaid">Unpaid</option>
+            </select>
+          </label>
+          <label class="ws-field"><span>Start Date *</span><input type="date" name="startDate" required></label>
+          <label class="ws-field"><span>End Date *</span><input type="date" name="endDate" required></label>
+          <label class="ws-field" style="grid-column: 1 / -1;"><span>Reason *</span><textarea name="reason" rows="2" required></textarea></label>
+          <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Submit Leave Request</button></div>
+        </form>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>My Leave History</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Type</th><th>Dates</th><th>Days</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+              <% if (!myLeaves.length) { %><tr><td colspan="6" class="ws-empty">No leave requests submitted.</td></tr><% } %>
+              <% myLeaves.forEach((l) => { %>
+                <tr>
+                  <td><%= l.leaveType %></td>
+                  <td><%= l.startDate %> → <%= l.endDate %></td>
+                  <td><%= l.totalDays %></td>
+                  <td><%= l.reason %></td>
+                  <td><span class="ws-badge is-<%= l.status === 'Approved' ? 'success' : (l.status === 'Pending' ? 'warn' : (l.status === 'Recorded' ? 'info' : 'danger')) %>"><%= l.status %></span></td>
+                  <td>
+                    <% if (l.status === 'Pending') { %>
+                      <form method="post" action="<%= wsBasePath %>/hr/leaves/<%= l.id %>/reverse">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Cancel</button>
+                      </form>
+                    <% } else { %>
+                      <small><%= l.reviewNote || l.reversalNote || '—' %></small>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <% if (canApproveAny) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Leave Approval &amp; Reversal Queue</h2></div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Applicant (Role)</th><th>Type &amp; Dates</th><th>Reason</th><th>Status</th><th>Decision / Reversal</th></tr></thead>
+              <tbody>
+                <% if (!approvalQueue.length) { %><tr><td colspan="5" class="ws-empty">No leave requests in queue.</td></tr><% } %>
+                <% approvalQueue.forEach((l) => { %>
+                  <tr>
+                    <td><strong><%= l.user ? l.user.fullName : '—' %></strong><br><small><%= l.applicantRoleSlug || '' %></small></td>
+                    <td><%= l.leaveType %> (<%= l.totalDays %>d)<br><small><%= l.startDate %> → <%= l.endDate %></small></td>
+                    <td><%= l.reason %></td>
+                    <td><span class="ws-badge is-<%= l.status === 'Approved' ? 'success' : (l.status === 'Pending' ? 'warn' : 'danger') %>"><%= l.status %></span></td>
+                    <td>
+                      <% if (l.status === 'Pending' && l.userId !== wsUser.id) { %>
+                        <form method="post" action="<%= wsBasePath %>/hr/leaves/<%= l.id %>/decide" class="ws-inline-form">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <input type="text" name="reviewNote" placeholder="Optional note" style="width:120px;">
+                          <button type="submit" name="decision" value="Approved" class="ws-btn ws-btn-sm ws-btn-primary">Approve</button>
+                          <button type="submit" name="decision" value="Rejected" class="ws-btn ws-btn-sm ws-btn-secondary">Reject</button>
+                        </form>
+                      <% } else if (l.status === 'Approved') { %>
+                        <form method="post" action="<%= wsBasePath %>/hr/leaves/<%= l.id %>/reverse" class="ws-inline-form">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <input type="text" name="reversalNote" required placeholder="Reversal reason" style="width:130px;">
+                          <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Reverse Leave</button>
+                        </form>
+                      <% } else { %>
+                        <small><%= l.reviewer ? `By ${l.reviewer.fullName}` : '—' %></small>
+                      <% } %>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <% if (conflicts.length) { %>
+          <section class="ws-panel">
+            <div class="ws-panel-head"><h2>Leave-Attendance Date Conflicts</h2><p>Existing attendance rows were preserved and require HR review.</p></div>
+            <div class="ws-table-wrap">
+              <table class="ws-table">
+                <thead><tr><th>User</th><th>Date</th><th>Existing Status</th><th>Resolve</th></tr></thead>
+                <tbody>
+                  <% conflicts.forEach((c) => { %>
+                    <tr>
+                      <td><%= c.user ? c.user.fullName : '—' %></td>
+                      <td><code><%= c.conflictDate %></code></td>
+                      <td><%= c.existingStatus %></td>
+                      <td>
+                        <form method="post" action="<%= wsBasePath %>/hr/leaves/conflicts/<%= c.id %>/resolve" class="ws-inline-form">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <input type="text" name="resolutionNote" placeholder="Resolution note">
+                          <button type="submit" name="resolutionStatus" value="Resolved" class="ws-btn ws-btn-sm ws-btn-primary">Resolve</button>
+                        </form>
+                      </td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        <% } %>
+      <% } %>
+
+      <% if (isManagerViewer && !canApproveAny) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Team Approved Leaves (Read-Only Planning View)</h2></div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Member</th><th>Dates</th><th>Type</th></tr></thead>
+              <tbody>
+                <% if (!teamLeaveView.length) { %><tr><td colspan="3" class="ws-empty">No upcoming approved team leaves.</td></tr><% } %>
+                <% teamLeaveView.forEach((tl) => { %>
+                  <tr><td><%= tl.user ? tl.user.fullName : '—' %></td><td><%= tl.startDate %> → <%= tl.endDate %></td><td><%= tl.leaveType %></td></tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% } %>
+
+      <% if ((isManagerViewer || isSuperAdmin) && affectedTasks.length) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Reassign Affected Tasks</h2><p>Reassign open tasks when a team member is on approved leave (full history preserved).</p></div>
+          <form method="post" action="<%= wsBasePath %>/hr/leaves/reassign-task" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field">
+              <span>Task *</span>
+              <select name="taskId" required>
+                <% affectedTasks.forEach((t) => { %><option value="<%= t.id %>"><%= t.taskCode %> — <%= t.title %> (<%= t.assignee ? t.assignee.fullName : '' %>)</option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>New Assignee *</span>
+              <select name="toUserId" required>
+                <% teamMembers.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %> (@<%= u.username %>)</option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field"><span>Reason *</span><input type="text" name="reason" required placeholder="Coverage during approved leave"></label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Reassign Task</button></div>
+          </form>
+        </section>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

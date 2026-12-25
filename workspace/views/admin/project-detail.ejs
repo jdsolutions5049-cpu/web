@@ -1,0 +1,271 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: project.name, breadcrumb: `Projects / ${project.projectCode}` }) %>
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div>
+            <h2><code><%= project.projectCode %></code> · <%= project.name %></h2>
+            <p><%= project.description || 'No project description provided.' %></p>
+          </div>
+          <div class="ws-inline-actions">
+            <span class="ws-badge is-<%= ['On Track','Completed'].includes(health) ? 'success' : (['At Risk','Needs PM Assignment'].includes(health) ? 'warn' : (health === 'Delayed' ? 'danger' : 'neutral')) %>"><%= health %></span>
+            <span class="ws-chip"><%= project.status %></span>
+            <a href="<%= wsBasePath %>/admin/projects" class="ws-btn ws-btn-sm ws-btn-ghost">Back to Portfolio</a>
+          </div>
+        </div>
+        <div class="ws-kv-grid">
+          <div>
+            <span>Client Organization</span>
+            <strong><%= project.client ? project.client.companyName : 'Internal' %></strong>
+            <% if (project.client && project.client.contactName) { %><small class="ws-muted">Contact: <%= project.client.contactName %></small><% } %>
+          </div>
+          <div><span>Project Manager</span><strong><%= project.projectManager ? project.projectManager.fullName : 'Needs PM Assignment' %></strong></div>
+          <div><span>Priority</span><strong><%= project.priority %></strong></div>
+          <div><span>Start / Deadline</span><strong><%= project.startDate || '—' %> → <%= project.targetDate || '—' %></strong></div>
+          <div><span>Progress</span><strong><%= progressInfo.totalTasks ? `${progressInfo.label} (${progressInfo.completedTasks}/${progressInfo.totalTasks} tasks)` : 'No tasks created yet' %></strong></div>
+          <div><span>Category</span><strong><%= project.category %></strong></div>
+        </div>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-tabs">
+          <button type="button" class="ws-tab-btn is-active" data-tab-group="projDetail" data-tab-target="pdOverview">Overview &amp; Controls</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="projDetail" data-tab-target="pdTasks">Tasks &amp; Work (<%= tasks.length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="projDetail" data-tab-target="pdTeam">Team &amp; Ownership (<%= (project.projectMemberships || []).length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="projDetail" data-tab-target="pdMilestones">Milestones (<%= milestones.length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="projDetail" data-tab-target="pdDocs">Official Docs (<%= officialDocs.length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="projDetail" data-tab-target="pdDeliverables">Deliverables (<%= deliverables.length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="projDetail" data-tab-target="pdDecisions">Decisions &amp; Risks (<%= decisions.length + risks.length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="projDetail" data-tab-target="pdHistory">Activity &amp; History (<%= history.length %>)</button>
+        </div>
+
+        <div id="pdOverview" data-tab-panel-group="projDetail">
+          <div class="ws-kv-grid" style="margin-bottom:18px;">
+            <div><span>Department</span><strong><%= project.department ? `${project.department.name} (${project.department.code})` : 'All / Unassigned' %></strong></div>
+            <div><span>Approved Scope</span><strong><%= project.objective || '—' %></strong></div>
+            <div><span>Tech Stack</span><strong><%= project.techStack || '—' %></strong></div>
+            <div><span>GitHub URL</span><strong><% if (project.githubUrl) { %><a href="<%= project.githubUrl %>" target="_blank" rel="noopener noreferrer"><%= project.githubUrl %></a><% } else { %>—<% } %></strong></div>
+          </div>
+
+          <form method="post" action="<%= wsBasePath %>/admin/projects/<%= project.id %>/control" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <div class="ws-field"><label>Department</label><select name="departmentId"><option value="">All / Unassigned</option><% (departments || []).forEach((d) => { %><option value="<%= d.id %>" <%= project.departmentId===d.id?'selected':'' %>><%= d.name %> (<%= d.code %>)</option><% }) %></select></div>
+            <div class="ws-field"><label>Project Manager</label><select name="projectManagerId"><option value="">—</option><% pms.forEach((pm) => { %><option value="<%= pm.id %>" <%= project.projectManagerId===pm.id?'selected':'' %>><%= pm.fullName %></option><% }) %></select></div>
+            <div class="ws-field"><label>Priority</label><select name="priority"><% ['Low','Medium','High','Critical'].forEach((pr) => { %><option value="<%= pr %>" <%= project.priority===pr?'selected':'' %>><%= pr %></option><% }) %></select></div>
+            <div class="ws-field"><label>Deadline</label><input type="date" name="targetDate" value="<%= project.targetDate || '' %>"></div>
+            <div class="ws-field"><label>Add Team Member</label><select name="addMemberUserId"><option value="">—</option><% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %></option><% }) %></select></div>
+            <div class="ws-field"><label>Remove Team Member</label><select name="removeMemberUserId"><option value="">—</option><% (project.projectMemberships || []).forEach((m) => { %><option value="<%= m.userId %>"><%= m.user ? m.user.fullName : m.userId %></option><% }) %></select></div>
+            <div class="ws-field" style="grid-column:1 / -1;"><label>Delay Reason / Recovery Plan</label><input type="text" name="delayReason" value="<%= project.delayReason || '' %>" placeholder="Delay reason"><textarea name="recoveryPlan" rows="2" placeholder="Recovery plan..."><%= project.recoveryPlan || '' %></textarea></div>
+            <div class="ws-form-actions ws-inline-actions">
+              <button type="submit" name="actionType" value="update" class="ws-btn ws-btn-sm ws-btn-primary">Save Changes</button>
+              <button type="submit" name="actionType" value="pause" class="ws-btn ws-btn-sm ws-btn-secondary">Pause</button>
+              <button type="submit" name="actionType" value="resume" class="ws-btn ws-btn-sm ws-btn-secondary">Resume</button>
+              <button type="submit" name="actionType" value="complete" class="ws-btn ws-btn-sm ws-btn-secondary">Complete</button>
+              <button type="submit" name="actionType" value="close" class="ws-btn ws-btn-sm ws-btn-ghost">Archive / Close</button>
+              <button type="submit" name="actionType" value="request_explanation" class="ws-btn ws-btn-sm ws-btn-secondary">Request PM Explanation</button>
+              <button type="button" class="ws-btn ws-btn-sm ws-btn-danger" id="openDeleteProjectModal">Delete Permanently</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="pdTasks" data-tab-panel-group="projDetail" hidden>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Code</th><th>Task</th><th>Assignee</th><th>Priority</th><th>Status</th><th>Due</th></tr></thead>
+              <tbody>
+                <% tasks.forEach((t) => { %>
+                  <tr><td><a href="<%= wsBasePath %>/work/tasks/<%= t.id %>"><code><%= t.taskCode %></code></a></td><td><a href="<%= wsBasePath %>/work/tasks/<%= t.id %>"><%= t.title %></a></td><td><%= t.assignee ? t.assignee.fullName : '—' %></td><td><%= t.priority %></td><td><span class="ws-chip"><%= t.status %></span></td><td><%= t.dueDate || '—' %></td></tr>
+                <% }) %>
+                <% if (!tasks.length) { %><tr><td colspan="6" class="ws-empty">No tasks created for this project yet.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="pdTeam" data-tab-panel-group="projDetail" hidden>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Member</th><th>Username</th><th>Role in Project</th></tr></thead>
+              <tbody>
+                <% (project.projectMemberships || []).forEach((m) => { %>
+                  <tr><td><strong><%= m.user ? m.user.fullName : m.userId %></strong></td><td>@<%= m.user ? m.user.username : '—' %></td><td><span class="ws-chip"><%= m.roleInProject %></span></td></tr>
+                <% }) %>
+                <% if (!(project.projectMemberships || []).length) { %><tr><td colspan="3" class="ws-empty">No team members assigned.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="pdMilestones" data-tab-panel-group="projDetail" hidden>
+          <p class="ws-muted" style="margin-bottom:10px;">Monitoring view of project milestones. Task creation and execution are managed by the assigned Project Manager.</p>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Milestone</th><th>Description</th><th>Due Date</th><th>Status</th><th>Completed At (IST)</th></tr></thead>
+              <tbody>
+                <% milestones.forEach((m) => { %>
+                  <tr>
+                    <td><strong><%= m.title %></strong></td>
+                    <td><%= m.description || '—' %></td>
+                    <td><%= m.dueDate || '—' %></td>
+                    <td><span class="ws-chip"><%= m.status %></span></td>
+                    <td><small><%= m.completedAt ? formatIstTimestamp(m.completedAt) : '—' %></small></td>
+                  </tr>
+                <% }) %>
+                <% if (!milestones.length) { %><tr><td colspan="5" class="ws-empty">No milestones recorded yet.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="pdDocs" data-tab-panel-group="projDetail" hidden>
+          <form method="post" action="<%= wsBasePath %>/admin/projects/<%= project.id %>/official-docs?_csrf=<%= encodeURIComponent(wsCsrfToken) %>" enctype="multipart/form-data" class="ws-form-grid" style="margin-bottom:14px;">
+            <div class="ws-field"><label>Title *</label><input type="text" name="title" required></div>
+            <div class="ws-field"><label>Visibility</label><select name="visibility"><option value="ProjectTeam">Project Team</option><option value="AdminAndPM">Admin &amp; PM Only</option></select></div>
+            <div class="ws-field"><label>File (PDF/DOC/DOCX) *</label><input type="file" name="officialDoc" required></div>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Upload Official Doc</button></div>
+          </form>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Title</th><th>Category</th><th>Description</th><th>Version</th><th>Uploaded By</th><th>Uploaded (IST)</th><th>Download</th></tr></thead>
+              <tbody>
+                <% officialDocs.forEach((d) => { %>
+                  <tr>
+                    <td><strong><%= d.title %></strong></td>
+                    <td><%= d.fileType %></td>
+                    <td><%= d.description || '—' %></td>
+                    <td>v<%= d.versionNumber %></td>
+                    <td><%= d.uploader ? d.uploader.fullName : '—' %></td>
+                    <td><small><%= formatIstTimestamp(d.createdAt) %></small></td>
+                    <td><a href="<%= wsBasePath %>/projects/official-docs/<%= d.id %>/download" class="ws-btn ws-btn-sm ws-btn-secondary">Download</a></td>
+                  </tr>
+                <% }) %>
+                <% if (!officialDocs.length) { %><tr><td colspan="7" class="ws-empty">No official documents uploaded yet.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="pdDeliverables" data-tab-panel-group="projDetail" hidden>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Title</th><th>Task</th><th>Type</th><th>Submitted By</th><th>Submitted (IST)</th><th>Reviewer</th><th>Feedback</th><th>Status</th></tr></thead>
+              <tbody>
+                <% deliverables.forEach((d) => { %>
+                  <tr>
+                    <td><strong><%= d.title %></strong></td>
+                    <td><%= d.task ? `#${d.task.id} · ${d.task.title}` : (d.taskId ? `#${d.taskId}` : 'Project-level') %></td>
+                    <td><%= d.deliverableType %></td>
+                    <td><%= d.submitter ? d.submitter.fullName : '—' %></td>
+                    <td><small><%= formatIstTimestamp(d.createdAt) %></small></td>
+                    <td><%= d.reviewer ? d.reviewer.fullName : '—' %></td>
+                    <td><%= d.reviewFeedback || '—' %></td>
+                    <td><span class="ws-chip"><%= d.status %></span></td>
+                  </tr>
+                <% }) %>
+                <% if (!deliverables.length) { %><tr><td colspan="8" class="ws-empty">No deliverables submitted yet.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="pdDecisions" data-tab-panel-group="projDetail" hidden>
+          <div class="ws-inline-actions" style="margin-bottom:12px;">
+            <a href="<%= wsBasePath %>/decisions" class="ws-btn ws-btn-sm ws-btn-secondary">Open Decision Register</a>
+          </div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Type</th><th>Code / Title</th><th>Owner / Severity</th><th>Mitigation Plan</th><th>Due Date</th><th>Status</th></tr></thead>
+              <tbody>
+                <% decisions.forEach((d) => { %>
+                  <tr>
+                    <td>Decision</td>
+                    <td><a href="<%= wsBasePath %>/decisions/<%= d.id %>"><code><%= d.decisionCode %></code> · <strong><%= d.title %></strong></a></td>
+                    <td><%= d.owner ? d.owner.fullName : '—' %></td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td><span class="ws-chip"><%= d.status %></span></td>
+                  </tr>
+                <% }) %>
+                <% risks.forEach((r) => { %>
+                  <tr>
+                    <td><%= r.itemType || 'Risk' %></td>
+                    <td><strong><%= r.title %></strong></td>
+                    <td><%= r.severity %><% if (r.owner) { %> · <%= r.owner.fullName %><% } %></td>
+                    <td><%= r.mitigationPlan || '—' %></td>
+                    <td><%= r.dueDate || '—' %></td>
+                    <td><span class="ws-chip"><%= r.status %></span></td>
+                  </tr>
+                <% }) %>
+                <% if (!decisions.length && !risks.length) { %><tr><td colspan="6" class="ws-empty">No project decisions or risks recorded.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="pdHistory" data-tab-panel-group="projDetail" hidden>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Time (IST)</th><th>Actor</th><th>Action</th><th>Reason</th></tr></thead>
+              <tbody>
+                <% history.forEach((h) => { %>
+                  <tr>
+                    <td><small><%= formatIstTimestamp(h.createdAt) %></small></td>
+                    <td><%= h.actorName || 'System' %></td>
+                    <td title="<%= h.action %>"><strong><%= typeof formatHumanAuditAction === 'function' ? formatHumanAuditAction(h.action) : h.action %></strong></td>
+                    <td><%= h.reason || '—' %></td>
+                  </tr>
+                <% }) %>
+                <% if (!history.length) { %><tr><td colspan="4" class="ws-empty">No audit history for this project yet.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- Permanent Project Delete Confirmation Modal -->
+<div class="ws-modal-backdrop" id="deleteProjectModal" hidden>
+  <div class="ws-modal" role="dialog" aria-modal="true" aria-labelledby="dpModalTitle">
+    <div class="ws-modal-head">
+      <h3 id="dpModalTitle">Delete Project Permanently</h3>
+      <button type="button" class="ws-btn ws-btn-sm ws-btn-ghost" data-close-overlay>Cancel</button>
+    </div>
+    <div class="ws-alert ws-alert-error">
+      This action will permanently delete this project and its selected project-specific records. This action cannot be undone.
+    </div>
+    <div class="ws-kv-grid" style="margin-bottom:14px;">
+      <div><span>Project</span><strong><%= project.name %> (<%= project.projectCode %>)</strong></div>
+      <div><span>Client / PM</span><strong><%= project.client ? project.client.companyName : 'Internal' %> · <%= project.projectManager ? project.projectManager.fullName : 'Unassigned' %></strong></div>
+      <div><span>Team Members</span><strong><%= deleteImpact.members %></strong></div>
+      <div><span>Tasks / Milestones</span><strong><%= deleteImpact.tasks %> / <%= deleteImpact.milestones %></strong></div>
+      <div><span>Official Docs / Deliverables</span><strong><%= deleteImpact.officialDocs %> / <%= deleteImpact.deliverables %></strong></div>
+      <div><span>Risks / Comments</span><strong><%= deleteImpact.risks %> / <%= deleteImpact.comments %></strong></div>
+    </div>
+    <% if (deleteImpact.protectedCount > 0) { %>
+      <div class="ws-alert ws-alert-warn">
+        <strong>Blocked:</strong> <%= deleteImpact.protectedCount %> protected record(s) (Approvals, Meetings, Daily Reports, or Time Logs) reference this project. Use <strong>Archive / Close</strong> instead.
+      </div>
+    <% } else { %>
+      <form method="post" action="<%= wsBasePath %>/admin/projects/<%= project.id %>/delete-permanent" class="ws-form">
+        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+        <div class="ws-field">
+          <label for="dpConfirmCode">Type exact Project Code (<code><%= project.projectCode %></code>) to confirm *</label>
+          <input id="dpConfirmCode" type="text" name="confirmCode" required placeholder="<%= project.projectCode %>" autocomplete="off">
+        </div>
+        <div class="ws-inline-actions">
+          <button type="submit" class="ws-btn ws-btn-danger">Delete Permanently</button>
+          <button type="button" class="ws-btn ws-btn-ghost" data-close-overlay>Cancel</button>
+        </div>
+      </form>
+    <% } %>
+  </div>
+</div>
+<%- include('../partials/footer') %>

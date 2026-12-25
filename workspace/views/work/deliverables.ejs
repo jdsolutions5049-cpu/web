@@ -1,0 +1,65 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div><span class="ws-eyebrow">Delivery &amp; Artifacts</span><h1>Project Deliverables</h1></div>
+    </header>
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Submit Deliverable</h2><p>Streamed to private storage (max 25 MB). ZIP archives are never auto-extracted.</p></div>
+        <form method="post" action="<%= wsBasePath %>/work/deliverables?_csrf=<%= encodeURIComponent(wsCsrfToken) %>" enctype="multipart/form-data" class="ws-form-grid">
+          <label class="ws-field"><span>Project *</span><select name="projectId" required><% projects.forEach((p) => { %><option value="<%= p.id %>"><%= p.projectCode %> - <%= p.name %></option><% }) %></select></label>
+          <label class="ws-field"><span>Task (optional)</span><select name="taskId"><option value="">—</option><% tasks.forEach((t) => { %><option value="<%= t.id %>"><%= t.taskCode %> - <%= t.title %></option><% }) %></select></label>
+          <label class="ws-field"><span>Title *</span><input type="text" name="title" required placeholder="Deliverable title"></label>
+          <label class="ws-field"><span>Type *</span><select name="deliverableType"><% deliverableTypes.forEach((dt) => { %><option value="<%= dt %>"><%= dt %></option><% }) %></select></label>
+          <label class="ws-field"><span>External URL (GitHub / Figma / Demo / Deployment)</span><input type="url" name="externalUrl" placeholder="https://..."></label>
+          <label class="ws-field"><span>File Upload (PDF/PPT/ZIP/IMG/MP4, max 25 MB)</span><input type="file" name="deliverable"></label>
+          <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Submit Deliverable</button></div>
+        </form>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Submitted Deliverables</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Project</th><th>Title</th><th>Type</th><th>Submitted By</th><th>Status</th><th>Artifact</th><% if (canReview) { %><th>Review</th><% } %></tr></thead>
+            <tbody>
+              <% deliverables.forEach((d) => { %>
+                <tr>
+                  <td><%= d.project ? d.project.projectCode : '—' %></td>
+                  <td><strong><%= d.title %></strong></td>
+                  <td><span class="ws-chip"><%= d.deliverableType %></span></td>
+                  <td><%= d.submitter ? d.submitter.fullName : '—' %></td>
+                  <td><%= d.status %></td>
+                  <td>
+                    <% if (d.storageKey) { %><a href="<%= wsBasePath %>/work/deliverables/<%= d.id %>/download" class="ws-btn ws-btn-sm ws-btn-secondary">Download</a><% } %>
+                    <% if (d.externalUrl) { %><a href="<%= d.externalUrl %>" target="_blank" rel="noopener noreferrer" class="ws-btn ws-btn-sm ws-btn-secondary">Open Link</a><% } %>
+                  </td>
+                  <% if (canReview) { %>
+                    <td>
+                      <% if (d.canReviewRow) { %>
+                        <form method="post" action="<%= wsBasePath %>/work/deliverables/<%= d.id %>/review" class="ws-inline-form">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <button type="submit" name="status" value="Approved" class="ws-btn ws-btn-sm ws-btn-primary">Approve</button>
+                          <button type="submit" name="status" value="Revision Required" class="ws-btn ws-btn-sm ws-btn-secondary">Revision</button>
+                        </form>
+                      <% } else { %>
+                        <small class="ws-muted">View Only</small>
+                      <% } %>
+                    </td>
+                  <% } %>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

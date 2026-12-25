@@ -2,13 +2,7 @@
 <div class="ws-layout">
   <%- include('../partials/sidebar') %>
   <div class="ws-main">
-    <header class="ws-topbar">
-      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
-      <div>
-        <span class="ws-eyebrow">Onboarding</span>
-        <h1><%= isMentorOnly ? 'Assigned Interns' : 'Intern Management' %></h1>
-      </div>
-    </header>
+    <%- include('../partials/topbar', { pageTitle: isMentorOnly ? 'Assigned Interns' : 'Intern Management', breadcrumb: 'Onboarding / Interns' }) %>
 
     <div class="ws-content">
       <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
@@ -17,8 +11,8 @@
       <% if (!isMentorOnly) { %>
         <section class="ws-panel">
           <div class="ws-panel-head">
-            <h2>Onboard New Intern</h2>
-            <p>Generates a unique Intern ID (JDS-INT-YYYY-0001), temporary password, and welcome email.</p>
+            <h2>Register Intern for Super Admin Approval</h2>
+            <p>Generates a unique Intern ID (JDS-INT-YYYY-0001). Account activates only after Super Admin approval.</p>
           </div>
           <form method="post" action="<%= wsBasePath %>/hr/interns" class="ws-form-grid">
             <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
@@ -26,11 +20,27 @@
             <label class="ws-field"><span>Email *</span><input type="email" name="email" required></label>
             <label class="ws-field"><span>Phone *</span><input type="text" name="phone" required></label>
             <label class="ws-field"><span>Joining Date *</span><input type="date" name="joiningDate" required></label>
+            <label class="ws-field"><span>End Date</span><input type="date" name="endDate"></label>
             <label class="ws-field">
-              <span>Domain</span>
+              <span>Active Domain</span>
               <select name="domainId">
                 <option value="">Select domain</option>
                 <% domains.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field"><span>Or Add New Domain</span><input type="text" name="newDomainName" placeholder="e.g. Cloud Security"></label>
+            <label class="ws-field">
+              <span>Department</span>
+              <select name="departmentId">
+                <option value="">Unassigned</option>
+                <% departments.forEach((dp) => { %><option value="<%= dp.id %>"><%= dp.name %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Position / Track</span>
+              <select name="designationId">
+                <option value="">Default (Intern)</option>
+                <% (designations || []).forEach((des) => { %><option value="<%= des.id %>"><%= des.name %></option><% }) %>
               </select>
             </label>
             <label class="ws-field">
@@ -38,13 +48,6 @@
               <select name="batchId">
                 <option value="">Select batch</option>
                 <% batches.forEach((b) => { %><option value="<%= b.id %>"><%= b.name %> (<%= b.batchCode %>)</option><% }) %>
-              </select>
-            </label>
-            <label class="ws-field">
-              <span>Mentor</span>
-              <select name="mentorUserId">
-                <option value="">Unassigned</option>
-                <% mentors.forEach((m) => { %><option value="<%= m.id %>"><%= m.fullName %></option><% }) %>
               </select>
             </label>
             <label class="ws-field">
@@ -57,7 +60,32 @@
             </label>
             <label class="ws-field"><span>College</span><input type="text" name="college"></label>
             <label class="ws-field"><span>Duration</span><input type="text" name="durationLabel" placeholder="e.g. 6 Months"></label>
-            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Create Intern &amp; Send Welcome Email</button></div>
+            <div class="ws-mentor-section" data-mentor-form style="grid-column:1 / -1;border:1px solid var(--ws-border, #d8e8ee);border-radius:8px;padding:12px;background:var(--ws-surface-alt, #f8fbfd);">
+              <label class="ws-field" style="max-width:340px;">
+                <span>Mentor Type</span>
+                <select name="mentorType" data-mentor-type>
+                  <option value="internal" selected>Option A: Internal / Existing Employee Mentor</option>
+                  <option value="external">Option B: External / Manual Mentor</option>
+                </select>
+              </label>
+              <div class="ws-form-grid" data-mentor-option="internal" style="margin-top:10px;">
+                <label class="ws-field">
+                  <span>Select Existing Employee Mentor</span>
+                  <select name="mentorUserId">
+                    <option value="">Unassigned</option>
+                    <% mentors.forEach((m) => { %><option value="<%= m.id %>"><%= m.fullName %></option><% }) %>
+                  </select>
+                </label>
+              </div>
+              <div class="ws-form-grid" data-mentor-option="external" hidden style="display:none;margin-top:10px;">
+                <label class="ws-field"><span>Mentor Full Name *</span><input type="text" name="externalMentorName" placeholder="Full name" disabled></label>
+                <label class="ws-field"><span>Designation / Position</span><input type="text" name="externalMentorDesignation" placeholder="e.g. Senior Architect" disabled></label>
+                <label class="ws-field"><span>Department / Organization</span><input type="text" name="externalMentorDepartment" placeholder="e.g. Partner Lab" disabled></label>
+                <label class="ws-field"><span>Official Email</span><input type="email" name="externalMentorEmail" placeholder="mentor@organization.com" disabled></label>
+                <label class="ws-field"><span>Contact Number / WhatsApp</span><input type="text" name="externalMentorPhone" placeholder="+91 98..." disabled></label>
+              </div>
+            </div>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Submit Intern for Approval</button></div>
           </form>
         </section>
       <% } %>
@@ -66,9 +94,17 @@
         <div class="ws-panel-head">
           <h2>Intern Directory</h2>
           <form method="get" action="<%= wsBasePath %>/hr/interns" class="ws-filter-bar">
+            <input type="hidden" name="tab" value="<%= typeof activeTab !== 'undefined' ? activeTab : 'active' %>">
             <input type="text" name="q" value="<%= search %>" placeholder="Search name, email, username">
             <button type="submit" class="ws-btn ws-btn-secondary">Search</button>
           </form>
+        </div>
+        <% const curTab = typeof activeTab !== 'undefined' ? activeTab : 'active'; const tc = typeof tabCounts !== 'undefined' ? tabCounts : {}; %>
+        <div class="ws-chip-row" style="margin-bottom:14px;">
+          <a href="<%= wsBasePath %>/hr/interns?tab=active" class="ws-btn ws-btn-sm <%= curTab === 'active' ? 'ws-btn-primary' : 'ws-btn-secondary' %>">Active Interns (<%= tc.active ?? 0 %>)</a>
+          <a href="<%= wsBasePath %>/hr/interns?tab=pending" class="ws-btn ws-btn-sm <%= curTab === 'pending' ? 'ws-btn-primary' : 'ws-btn-secondary' %>">Pending Approval (<%= tc.pending ?? 0 %>)</a>
+          <a href="<%= wsBasePath %>/hr/interns?tab=completed" class="ws-btn ws-btn-sm <%= curTab === 'completed' ? 'ws-btn-primary' : 'ws-btn-secondary' %>">Completed / Terminated (<%= tc.completed ?? 0 %>)</a>
+          <a href="<%= wsBasePath %>/hr/interns?tab=converted" class="ws-btn ws-btn-sm <%= curTab === 'converted' ? 'ws-btn-primary' : 'ws-btn-secondary' %>">Converted to Employees (<%= tc.converted ?? 0 %>)</a>
         </div>
 
         <div class="ws-table-wrap">
@@ -78,13 +114,14 @@
                 <th>Intern ID</th>
                 <th>Intern</th>
                 <th>Domain / Batch</th>
-                <th>Mentor</th>
+                <th>Approval</th>
                 <th>Status</th>
+                <th>Task Progress</th>
                 <% if (!isMentorOnly) { %><th>Actions</th><% } %>
               </tr>
             </thead>
             <tbody>
-              <% if (!interns.length) { %><tr><td colspan="<%= isMentorOnly ? 5 : 6 %>" class="ws-empty">No interns found.</td></tr><% } %>
+              <% if (!interns.length) { %><tr><td colspan="<%= isMentorOnly ? 6 : 7 %>" class="ws-empty">No interns found.</td></tr><% } %>
               <% interns.forEach((i) => { %>
                 <tr>
                   <td><code><%= i.internCode %></code></td>
@@ -94,24 +131,105 @@
                   </td>
                   <td>
                     <%= i.domain ? i.domain.name : '—' %><br>
-                    <small><%= i.batch ? i.batch.batchCode : 'No batch' %> • <%= i.mode %></small>
+                    <small><%= i.department ? i.department.name : 'No dept' %> • <%= i.positionTitle || 'Intern' %></small><br>
+                    <small><%= i.batch ? i.batch.batchCode : 'No batch' %> • <%= i.mode %></small><br>
+                    <small>Period: <%= i.joiningDate %> &rarr; <%= i.endDate || 'Open' %> (<%= i.durationLabel || '—' %>)</small><br>
+                    <small>Mentor: <strong><%= i.mentor ? i.mentor.fullName : (i.mentorType === 'external' && i.externalMentorName ? `${i.externalMentorName} (External)` : 'Unassigned') %></strong></small>
                   </td>
-                  <td><%= i.mentor ? i.mentor.fullName : 'Unassigned' %></td>
+                  <td>
+                    <span class="ws-badge is-<%= i.approvalStatus === 'approved' ? 'success' : (i.approvalStatus === 'pending_approval' ? 'warn' : 'danger') %>"><%= i.approvalStatus %></span>
+                    <% if (i.rejectionReason) { %><br><small><%= i.rejectionReason %></small><% } %>
+                  </td>
                   <td><span class="ws-badge is-info"><%= i.completionStatus %></span></td>
+                  <td>
+                    <% const ip = typeof progressMap !== 'undefined' && progressMap[i.userId] ? progressMap[i.userId] : null; %>
+                    <% if (ip && ip.hasWork) { %>
+                      <strong><%= ip.percent %>%</strong><br>
+                      <small><%= ip.completedTasks %>/<%= ip.totalTasks %> tasks</small>
+                    <% } else { %>
+                      <small class="ws-muted">No tasks assigned</small>
+                    <% } %>
+                  </td>
                   <% if (!isMentorOnly) { %>
                     <td>
-                      <div class="ws-inline-actions">
-                        <form method="post" action="<%= wsBasePath %>/hr/interns/<%= i.id %>/resend-welcome">
-                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
-                          <button type="submit" class="ws-btn ws-btn-sm">Resend Email</button>
-                        </form>
-                        <% if (i.completionStatus !== 'converted') { %>
+                      <% const isImmutableIntern = ['converted', 'dropped'].includes(i.completionStatus); const linkedEmp = typeof convertedEmployeeByUser !== 'undefined' ? convertedEmployeeByUser[Number(i.userId)] : null; %>
+                      <% if (i.completionStatus === 'converted') { %>
+                        <div class="ws-muted" style="font-size:12px;">
+                          <span class="ws-badge is-info">Converted to Employee</span>
+                          <% if (linkedEmp) { %>
+                            <div><strong>ID:</strong> <code><%= linkedEmp.employeeCode %></code> · Joined <%= linkedEmp.joiningDate || '—' %></div>
+                          <% } %>
+                        </div>
+                      <% } else { %>
+                      <div class="ws-inline-actions" style="flex-wrap:wrap;gap:6px;">
+                        <% if (i.approvalStatus === 'rejected') { %>
+                          <form method="post" action="<%= wsBasePath %>/hr/interns/<%= i.id %>/resubmit">
+                            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                            <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Resubmit</button>
+                          </form>
+                        <% } %>
+                        <% if (!isImmutableIntern && i.approvalStatus === 'approved' && i.user && i.user.status === 'active') { %>
+                          <form method="post" action="<%= wsBasePath %>/hr/interns/<%= i.id %>/resend-welcome">
+                            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                            <button type="submit" class="ws-btn ws-btn-sm">Resend Email</button>
+                          </form>
+                        <% } %>
+                        <% if (!isImmutableIntern && i.approvalStatus === 'approved' && i.completionStatus === 'active') { %>
                           <form method="post" action="<%= wsBasePath %>/hr/interns/<%= i.id %>/convert-employee">
                             <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
                             <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Convert to Employee</button>
                           </form>
                         <% } %>
                       </div>
+                      <% if (!isImmutableIntern) { %>
+                      <details style="margin-top:6px;">
+                        <summary style="cursor:pointer;font-size:12px;">Mentor / Extend / Terminate</summary>
+                        <form method="post" action="<%= wsBasePath %>/hr/interns/<%= i.id %>/mentor" data-mentor-form style="margin-top:8px;display:grid;gap:8px;padding:10px;border:1px solid var(--ws-border, #d8e8ee);border-radius:8px;background:var(--ws-surface-alt, #f8fbfd);">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <% const isExternalMentor = i.mentorType === 'external'; %>
+                          <label class="ws-field">
+                            <span>Mentor Type</span>
+                            <select name="mentorType" data-mentor-type>
+                              <option value="internal" <%= !isExternalMentor ? 'selected' : '' %>>Option A: Internal / Existing Employee Mentor</option>
+                              <option value="external" <%= isExternalMentor ? 'selected' : '' %>>Option B: External / Manual Mentor</option>
+                            </select>
+                          </label>
+                          <div data-mentor-option="internal" <%= isExternalMentor ? 'hidden style="display:none;gap:8px;"' : 'style="display:grid;gap:8px;"' %>>
+                            <label class="ws-field">
+                              <span>Select Existing Employee Mentor</span>
+                              <select name="mentorUserId" <%= isExternalMentor ? 'disabled' : '' %>>
+                                <option value="">Select active Employee</option>
+                                <% mentors.forEach((m) => { const sameDept = i.departmentId && m.employeeProfile && m.employeeProfile.departmentId === i.departmentId; %>
+                                  <option value="<%= m.id %>" <%= i.mentorUserId === m.id ? 'selected' : '' %>><%= m.fullName %><%= sameDept ? ' (Same Dept)' : '' %></option>
+                                <% }) %>
+                              </select>
+                            </label>
+                          </div>
+                          <div data-mentor-option="external" <%= !isExternalMentor ? 'hidden style="display:none;gap:8px;"' : 'style="display:grid;gap:8px;"' %>>
+                            <label class="ws-field"><span>Mentor Full Name *</span><input type="text" name="externalMentorName" value="<%= i.externalMentorName || '' %>" placeholder="Full name" <%= !isExternalMentor ? 'disabled' : 'required' %>></label>
+                            <label class="ws-field"><span>Designation / Position</span><input type="text" name="externalMentorDesignation" value="<%= i.externalMentorDesignation || '' %>" placeholder="Designation / Position" <%= !isExternalMentor ? 'disabled' : '' %>></label>
+                            <label class="ws-field"><span>Department / Organization</span><input type="text" name="externalMentorDepartment" value="<%= i.externalMentorDepartment || '' %>" placeholder="Department / Organization" <%= !isExternalMentor ? 'disabled' : '' %>></label>
+                            <label class="ws-field"><span>Official Email</span><input type="email" name="externalMentorEmail" value="<%= i.externalMentorEmail || '' %>" placeholder="Official Email" <%= !isExternalMentor ? 'disabled' : '' %>></label>
+                            <label class="ws-field"><span>Contact Number / WhatsApp</span><input type="text" name="externalMentorPhone" value="<%= i.externalMentorPhone || '' %>" placeholder="Contact Number / WhatsApp" <%= !isExternalMentor ? 'disabled' : '' %>></label>
+                          </div>
+                          <label class="ws-field"><span>Assignment / Reassignment Reason</span><input type="text" name="reason" placeholder="Assignment / Reassignment reason"></label>
+                          <div><button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Save Primary Mentor</button></div>
+                        </form>
+                        <form method="post" action="<%= wsBasePath %>/hr/interns/<%= i.id %>/extend" class="ws-inline-form" style="margin-top:6px;">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <input type="date" name="newEndDate" required>
+                          <input type="text" name="reason" placeholder="Extension reason">
+                          <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Extend</button>
+                        </form>
+                        <form method="post" action="<%= wsBasePath %>/hr/interns/<%= i.id %>/terminate" class="ws-inline-form" style="margin-top:6px;">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <input type="date" name="terminationDate">
+                          <input type="text" name="reason" placeholder="Termination reason" required>
+                          <button type="submit" class="ws-btn ws-btn-sm ws-btn-danger">Terminate</button>
+                        </form>
+                      </details>
+                      <% } %>
+                      <% } %>
                     </td>
                   <% } %>
                 </tr>
@@ -120,27 +238,6 @@
           </table>
         </div>
       </section>
-
-      <% if (!isMentorOnly && emailLogs.length) { %>
-        <section class="ws-panel">
-          <div class="ws-panel-head"><h2>Recent Welcome Email Delivery</h2></div>
-          <div class="ws-table-wrap">
-            <table class="ws-table">
-              <thead><tr><th>Recipient</th><th>Subject</th><th>Status</th><th>Details</th></tr></thead>
-              <tbody>
-                <% emailLogs.forEach((log) => { %>
-                  <tr>
-                    <td><%= log.recipientEmail %></td>
-                    <td><%= log.subject %></td>
-                    <td><span class="ws-badge is-<%= log.status === 'sent' ? 'success' : (log.status === 'skipped' ? 'warn' : 'danger') %>"><%= log.status %></span></td>
-                    <td><%= log.errorMessage || 'Delivered' %></td>
-                  </tr>
-                <% }) %>
-              </tbody>
-            </table>
-          </div>
-        </section>
-      <% } %>
     </div>
   </div>
 </div>

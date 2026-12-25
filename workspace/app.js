@@ -14,10 +14,19 @@ const {
   workspaceCsrfProtection,
 } = require('./middleware/auth');
 const { bootstrapSuperAdmin } = require('./services/bootstrapAdmin');
+const { runScheduledReminders, processEmailQueue, seedDefaultTemplates } = require('./services/mailService');
 const webRoutes = require('./routes/web');
 
 const isProduction = process.env.NODE_ENV === 'production';
 const workspaceApp = express();
+
+if (process.env.TRUST_PROXY_HOPS) {
+  const proxyHops = Number(process.env.TRUST_PROXY_HOPS);
+  if (!Number.isInteger(proxyHops) || proxyHops < 1) throw new Error('TRUST_PROXY_HOPS must be a positive integer.');
+  workspaceApp.set('trust proxy', proxyHops);
+} else if (isProduction) {
+  workspaceApp.set('trust proxy', 1);
+}
 
 workspaceApp.disable('x-powered-by');
 workspaceApp.use(workspaceSecurityHeaders);
@@ -82,12 +91,36 @@ workspaceApp.use((req, res) => {
 
 workspaceApp.use(workspaceErrorHandler);
 
+const startWorkspaceScheduler = () => {
+  if (
+    process.env.WORKSPACE_DISABLE_SCHEDULER === '1'
+    || process.env.NODE_ENV === 'test'
+    || process.env.WORKSPACE_TEST_MODE === '1'
+  ) {
+    return;
+  }
+  const runTick = async () => {
+    try {
+      await runScheduledReminders();
+      await processEmailQueue({ limit: 25 });
+    } catch (err) {
+      console.error('JD WorkSpace scheduler tick failed:', err.message);
+    }
+  };
+  const intervalMs = 5 * 60 * 1000;
+  const timer = setInterval(runTick, intervalMs);
+  if (typeof timer.unref === 'function') timer.unref();
+};
+
 connectWorkspaceDB()
   .then((status) => {
     if (status.ready) {
-      return bootstrapSuperAdmin().catch((error) => {
-        console.error('JD WorkSpace Super Admin bootstrap error:', error.message);
-      });
+      return bootstrapSuperAdmin()
+        .then(() => seedDefaultTemplates().catch(() => {}))
+        .then(() => startWorkspaceScheduler())
+        .catch((error) => {
+          console.error('JD WorkSpace Super Admin bootstrap error:', error.message);
+        });
     }
   })
   .catch((error) => {

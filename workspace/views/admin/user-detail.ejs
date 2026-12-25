@@ -1,0 +1,201 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: `${targetUser.fullName} (@${targetUser.username})`, breadcrumb: 'People / 360° Governance Profile' }) %>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-stat-grid">
+        <article class="ws-stat-card"><span>Account Status</span><strong><%= accountStatusLabel %></strong></article>
+        <article class="ws-stat-card" title="<%= typeof invitationStatus !== 'undefined' && invitationStatus ? invitationStatus.detail : '' %>"><span>Invitation Status</span><strong style="font-size:17px;"><%= invitationStatusLabel %></strong><% if (typeof invitationStatus !== 'undefined' && invitationStatus && invitationStatus.detail) { %><small class="ws-stat-sub"><%= invitationStatus.detail %></small><% } %></article>
+        <article class="ws-stat-card"><span>Active Sessions</span><strong><%= activeSessions %></strong></article>
+        <article class="ws-stat-card"><span>Assigned Tasks</span><strong><%= tasks.length %></strong></article>
+        <article class="ws-stat-card"><span>Leave Requests</span><strong><%= leaves.length %></strong></article>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div><h2>Identity, Account &amp; Organizational Details</h2><p>Personal details, dates, invitation lifecycle, and all authorized roles.</p></div>
+          <a href="<%= wsBasePath %>/admin/users" class="ws-btn ws-btn-sm ws-btn-ghost">Back to People &amp; Roles</a>
+        </div>
+        <div class="ws-kv-grid">
+          <div><span>User ID / Username</span><strong>#<%= targetUser.id %> · @<%= targetUser.username %></strong></div>
+          <div><span>Email</span><strong><%= targetUser.email %></strong></div>
+          <div><span>Phone</span><strong><%= targetUser.phone || targetUser.employeeProfile?.phone || targetUser.internProfile?.phone || '—' %></strong></div>
+          <div><span>Account Created</span><strong><%= formatIstTimestamp(targetUser.createdAt) %></strong></div>
+          <div><span>Invitation Sent</span><strong><%= targetUser.invitationSentAt ? formatIstTimestamp(targetUser.invitationSentAt) : 'Not sent' %></strong></div>
+          <div><span>Last Login</span><strong><%= targetUser.lastLoginAt ? formatIstTimestamp(targetUser.lastLoginAt) : 'Never logged in' %></strong></div>
+          <div><span>Authorized Roles</span><strong><%= (targetUser.roles || []).map((r) => r.name).join(', ') || 'None' %></strong></div>
+          <% if (targetUser.employeeProfile) { %>
+            <div><span>Employee ID</span><strong><%= targetUser.employeeProfile.employeeCode %></strong></div>
+            <div><span>Department</span><strong><%= targetUser.employeeProfile.department ? targetUser.employeeProfile.department.name : (targetUser.employeeProfile.departmentName || '—') %></strong></div>
+            <div><span>Designation</span><strong><%= targetUser.employeeProfile.designation || '—' %></strong></div>
+            <div><span>Joining Date</span><strong><%= targetUser.employeeProfile.joiningDate || 'Not set' %></strong></div>
+            <div><span>Approval / Manager</span><strong><%= targetUser.employeeProfile.approvalStatus %> · <%= targetUser.employeeProfile.reportingManager ? targetUser.employeeProfile.reportingManager.fullName : '—' %></strong></div>
+          <% } %>
+          <% if (targetUser.internProfile) { %>
+            <div><span>Intern ID</span><strong><%= targetUser.internProfile.internCode %></strong></div>
+            <div><span>Department</span><strong><%= targetUser.internProfile.department ? targetUser.internProfile.department.name : '—' %></strong></div>
+            <div><span>Domain / Batch</span><strong><%= targetUser.internProfile.domain ? targetUser.internProfile.domain.name : '—' %> · <%= targetUser.internProfile.batch ? targetUser.internProfile.batch.batchCode : '—' %></strong></div>
+            <div><span>Joining Date</span><strong><%= targetUser.internProfile.joiningDate || 'Not set' %></strong></div>
+            <div><span>Approval / Mentor</span><strong><%= targetUser.internProfile.approvalStatus %> · <%= targetUser.internProfile.mentor ? targetUser.internProfile.mentor.fullName : '—' %></strong></div>
+          <% } %>
+        </div>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><div><h2>Account Governance Actions</h2></div></div>
+        <div class="ws-inline-actions">
+          <% if (targetUser.status !== 'blocked') { %>
+            <form method="post" action="<%= wsBasePath %>/admin/users/<%= targetUser.id %>/block" class="ws-inline-form">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <input type="text" name="blockedReason" required placeholder="Blocking reason">
+              <button type="submit" class="ws-btn ws-btn-sm ws-btn-danger">Block Account &amp; Revoke Sessions</button>
+            </form>
+          <% } else { %>
+            <form method="post" action="<%= wsBasePath %>/admin/users/<%= targetUser.id %>/reactivate">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Reactivate (Restore <%= targetUser.previousStatus || 'active' %>)</button>
+            </form>
+          <% } %>
+          <form method="post" action="<%= wsBasePath %>/admin/users/<%= targetUser.id %>/revoke-sessions">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Revoke Sessions</button>
+          </form>
+          <form method="post" action="<%= wsBasePath %>/admin/users/<%= targetUser.id %>/reset-password">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Initiate Password Reset</button>
+          </form>
+        </div>
+        <% if (targetUser.blockedReason) { %>
+          <div class="ws-alert ws-alert-error" style="margin-top:14px;">Blocked: <%= targetUser.blockedReason %></div>
+        <% } %>
+      </section>
+
+      <div class="ws-grid-2">
+        <section class="ws-panel">
+          <div class="ws-panel-head"><div><h2>Projects &amp; Teams</h2><p>Separated by management ownership vs team membership.</p></div></div>
+          <p><strong>Teams:</strong> <%= teams.map((t) => (t.team ? t.team.name : '')).filter(Boolean).join(', ') || 'No team memberships.' %></p>
+
+          <h3 style="margin:14px 0 8px;font-size:14px;">Projects Managed by This User</h3>
+          <div class="ws-table-wrap" style="margin-bottom:14px;">
+            <table class="ws-table">
+              <thead><tr><th>Project</th><th>Management Role</th><th>Status</th></tr></thead>
+              <tbody>
+                <% managedProjects.forEach((mp) => { %>
+                  <tr>
+                    <td><a href="<%= wsBasePath %>/admin/projects/<%= mp.id %>"><code><%= mp.projectCode %></code> <strong><%= mp.name %></strong></a></td>
+                    <td><span class="ws-chip"><%= mp.projectManagerId === targetUser.id ? 'Project Manager' : 'Team Lead' %></span></td>
+                    <td><small><%= mp.status %></small></td>
+                  </tr>
+                <% }) %>
+                <% if (!managedProjects.length) { %><tr><td colspan="3" class="ws-empty">Not managing any projects.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 style="margin:14px 0 8px;font-size:14px;">Projects Where This User Is a Team Member</h3>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Project</th><th>Team Role</th><th>PM / Lead</th></tr></thead>
+              <tbody>
+                <% const memberRows = typeof teamMemberProjects !== 'undefined' ? teamMemberProjects : projects; %>
+                <% memberRows.forEach((pm) => { if (!pm.project) return; %>
+                  <tr>
+                    <td><a href="<%= wsBasePath %>/admin/projects/<%= pm.project.id %>"><code><%= pm.project.projectCode %></code> <strong><%= pm.project.name %></strong></a></td>
+                    <td><span class="ws-chip"><%= pm.roleInProject %></span></td>
+                    <td><small>PM: <%= pm.project.projectManager ? pm.project.projectManager.fullName : '—' %> · TL: <%= pm.project.teamLead ? pm.project.teamLead.fullName : '—' %></small></td>
+                  </tr>
+                <% }) %>
+                <% if (!memberRows.length) { %><tr><td colspan="3" class="ws-empty">No project team memberships.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="ws-panel">
+          <div class="ws-panel-head"><div><h2>Assigned Tasks &amp; Deliverables</h2></div></div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Task / Deliverable</th><th>Project</th><th>Status</th></tr></thead>
+              <tbody>
+                <% tasks.slice(0, 10).forEach((t) => { %>
+                  <tr><td><code><%= t.taskCode %></code> <%= t.title %></td><td><%= t.project ? t.project.projectCode : '—' %></td><td><span class="ws-chip"><%= t.status %></span></td></tr>
+                <% }) %>
+                <% deliverables.slice(0, 5).forEach((d) => { %>
+                  <tr><td>Deliverable: <%= d.title %></td><td><%= d.project ? d.project.projectCode : '—' %></td><td><span class="ws-chip"><%= d.status %></span></td></tr>
+                <% }) %>
+                <% if (!tasks.length && !deliverables.length) { %><tr><td colspan="3" class="ws-empty">No tasks or deliverables recorded.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <div class="ws-grid-2">
+        <section class="ws-panel">
+          <div class="ws-panel-head"><div><h2>Attendance &amp; Leave History</h2></div></div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Type / Date</th><th>Details</th><th>Status</th></tr></thead>
+              <tbody>
+                <% attendance.slice(0, 8).forEach((a) => { %>
+                  <tr><td>Attendance · <%= a.attendanceDate %></td><td><%= a.workMode || 'Office' %></td><td><span class="ws-chip"><%= a.status %></span></td></tr>
+                <% }) %>
+                <% leaves.slice(0, 8).forEach((l) => { %>
+                  <tr><td>Leave · <%= l.startDate %> → <%= l.endDate %></td><td><%= l.leaveType %></td><td><span class="ws-chip"><%= l.status %></span></td></tr>
+                <% }) %>
+                <% if (!attendance.length && !leaves.length) { %><tr><td colspan="3" class="ws-empty">No attendance or leave records yet.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="ws-panel">
+          <div class="ws-panel-head"><div><h2>Meetings, Performance &amp; Feedback</h2></div></div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Category</th><th>Summary</th><th>Status / Rating</th></tr></thead>
+              <tbody>
+                <% meetingParticipations.slice(0, 6).forEach((mp) => { if (!mp.meeting) return; %>
+                  <tr><td>Meeting</td><td><a href="<%= wsBasePath %>/meetings/<%= mp.meeting.id %>"><%= mp.meeting.title %></a></td><td><span class="ws-chip"><%= mp.rsvpStatus %></span></td></tr>
+                <% }) %>
+                <% evaluations.slice(0, 5).forEach((ev) => { %>
+                  <tr><td>Evaluation</td><td><%= ev.reviewPeriod || 'Review' %></td><td><span class="ws-chip"><%= ev.weightedTotal ?? '—' %></span></td></tr>
+                <% }) %>
+                <% recognitions.slice(0, 5).forEach((rec) => { %>
+                  <tr><td>Feedback</td><td><%= rec.title %> (by <%= rec.awarder ? rec.awarder.fullName : '—' %>)</td><td><span class="ws-chip"><%= rec.badge || 'Recognized' %></span></td></tr>
+                <% }) %>
+                <% if (!meetingParticipations.length && !evaluations.length && !recognitions.length) { %><tr><td colspan="3" class="ws-empty">No meetings, evaluations, or feedback recorded.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><div><h2>Activity &amp; Audit History</h2></div></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Time (IST)</th><th>Audit Action</th><th>Module / Target</th><th>Details</th></tr></thead>
+            <tbody>
+              <% if (!audits.length) { %><tr><td colspan="4" class="ws-empty">No audit records.</td></tr><% } %>
+              <% audits.forEach((a) => { %>
+                <tr>
+                  <td><small><%= formatIstTimestamp(a.createdAt) %></small></td>
+                  <td><code><%= a.action %></code></td>
+                  <td><%= a.module || a.targetType || '—' %></td>
+                  <td><small><%= a.details ? JSON.stringify(a.details) : (a.reason || '—') %></small></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

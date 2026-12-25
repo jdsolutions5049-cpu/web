@@ -1,0 +1,181 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">People Operations</span>
+        <h1>Attendance &amp; Holidays</h1>
+      </div>
+      <div class="ws-topbar-meta">
+        <span>Monthly Attendance: <strong><%= myAttendancePercent %>%</strong> (Min <%= minPercent %>%)</span>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+      <% if (myAttendancePercent < minPercent) { %>
+        <div class="ws-alert ws-alert-error">Your attendance for <%= monthPrefix %> (<%= myAttendancePercent %>%) is below the <%= minPercent %>% threshold.</div>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Today's Check-In / Check-Out (<%= today %>)</h2>
+          <p>
+            <% if (todayRecord && todayRecord.checkInAt) { %>
+              Checked in at <%= new Date(todayRecord.checkInAt).toLocaleTimeString() %> (<%= todayRecord.mode %> • <%= todayRecord.status %>)
+              <% if (todayRecord.checkOutAt) { %> • Checked out at <%= new Date(todayRecord.checkOutAt).toLocaleTimeString() %> (<%= todayRecord.workingHours %> hrs)<% } %>
+            <% } else { %>
+              Not checked in yet today.
+            <% } %>
+          </p>
+        </div>
+        <div class="ws-inline-actions">
+          <% if (!todayRecord || !todayRecord.checkInAt) { %>
+            <form method="post" action="<%= wsBasePath %>/hr/attendance/check-in" class="ws-inline-form">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <select name="mode">
+                <option value="Office">Office</option>
+                <option value="Work From Home">Work From Home</option>
+                <option value="Hybrid">Hybrid</option>
+                <option value="Approved Flexible Work">Approved Flexible Work</option>
+              </select>
+              <button type="submit" class="ws-btn ws-btn-primary">Check In</button>
+            </form>
+          <% } else if (!todayRecord.checkOutAt) { %>
+            <% const hasOpenBreak = todayRecord.breaks && todayRecord.breaks.some((b) => !b.breakEndAt); %>
+            <% if (!hasOpenBreak) { %>
+              <form method="post" action="<%= wsBasePath %>/hr/attendance/break/start" class="ws-inline-form">
+                <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                <input type="text" name="breakNote" placeholder="Break note (optional)">
+                <button type="submit" class="ws-btn ws-btn-secondary">Start Break</button>
+              </form>
+            <% } else { %>
+              <form method="post" action="<%= wsBasePath %>/hr/attendance/break/end" class="ws-inline-form">
+                <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                <button type="submit" class="ws-btn ws-btn-secondary">End Break</button>
+              </form>
+            <% } %>
+            <form method="post" action="<%= wsBasePath %>/hr/attendance/check-out">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <button type="submit" class="ws-btn ws-btn-primary">Check Out</button>
+            </form>
+          <% } %>
+        </div>
+        <% if (todayRecord && todayRecord.breaks && todayRecord.breaks.length) { %>
+          <p style="margin-top:8px;"><small>Today's breaks: <%= todayRecord.breaks.length %> (Total <%= todayRecord.totalBreakMinutes || 0 %> min)</small></p>
+        <% } %>
+      </section>
+
+      <% if (canManageAttendance && typeof openBreaks !== 'undefined' && openBreaks.length) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Open Break Corrections (HR / Super Admin)</h2></div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>User</th><th>Break Started</th><th>Correct</th></tr></thead>
+              <tbody>
+                <% openBreaks.forEach((b) => { %>
+                  <tr>
+                    <td><%= b.user ? b.user.fullName : '—' %></td>
+                    <td><%= new Date(b.breakStartAt).toLocaleString() %></td>
+                    <td>
+                      <form method="post" action="<%= wsBasePath %>/hr/attendance/break/<%= b.id %>/correct" class="ws-inline-form">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <input type="number" name="durationMinutes" min="1" max="480" value="30" style="width:70px;">
+                        <input type="text" name="correctionNote" required placeholder="Correction reason">
+                        <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Close Break</button>
+                      </form>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>My Monthly Attendance (<%= monthPrefix %>)</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Date</th><th>Mode</th><th>Check In</th><th>Check Out</th><th>Hours</th><th>Status</th></tr></thead>
+            <tbody>
+              <% if (!myLogs.length) { %><tr><td colspan="6" class="ws-empty">No attendance records for this month.</td></tr><% } %>
+              <% myLogs.forEach((l) => { %>
+                <tr>
+                  <td><%= l.attendanceDate %></td>
+                  <td><%= l.mode %></td>
+                  <td><%= l.checkInAt ? new Date(l.checkInAt).toLocaleTimeString() : '—' %></td>
+                  <td><%= l.checkOutAt ? new Date(l.checkOutAt).toLocaleTimeString() : '—' %></td>
+                  <td><%= l.workingHours || '—' %></td>
+                  <td><span class="ws-badge is-<%= l.status === 'Present' ? 'success' : (l.status === 'Late' || l.status === 'Half Day' ? 'warn' : 'danger') %>"><%= l.status %></span></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <% if (canManageAttendance) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head">
+            <h2>HR Attendance Correction</h2>
+            <p>All corrections are permanently logged in the security audit trail.</p>
+          </div>
+          <form method="post" action="<%= wsBasePath %>/hr/attendance/correct" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field">
+              <span>User *</span>
+              <select name="userId" required>
+                <option value="">Select user</option>
+                <% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %> (@<%= u.username %>)</option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field"><span>Date *</span><input type="date" name="attendanceDate" required value="<%= today %>"></label>
+            <label class="ws-field">
+              <span>Corrected Status *</span>
+              <select name="status">
+                <option value="Present">Present</option>
+                <option value="Late">Late</option>
+                <option value="Half Day">Half Day</option>
+                <option value="Absent">Absent</option>
+                <option value="On Leave">On Leave</option>
+              </select>
+            </label>
+            <label class="ws-field"><span>Correction Reason *</span><input type="text" name="correctionNote" required placeholder="Audit reason"></label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Save Correction</button></div>
+          </form>
+        </section>
+
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Add Holiday</h2></div>
+          <form method="post" action="<%= wsBasePath %>/hr/holidays" class="ws-filter-bar">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <input type="date" name="holidayDate" required>
+            <input type="text" name="name" required placeholder="Holiday name">
+            <input type="text" name="description" placeholder="Optional note">
+            <button type="submit" class="ws-btn ws-btn-secondary">Add Holiday</button>
+          </form>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Holiday Calendar</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Date</th><th>Holiday</th><th>Notes</th></tr></thead>
+            <tbody>
+              <% if (!holidays.length) { %><tr><td colspan="3" class="ws-empty">No holidays scheduled.</td></tr><% } %>
+              <% holidays.forEach((h) => { %>
+                <tr><td><code><%= h.holidayDate %></code></td><td><strong><%= h.name %></strong></td><td><%= h.description || '—' %></td></tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

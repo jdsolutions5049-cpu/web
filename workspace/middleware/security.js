@@ -61,16 +61,28 @@ const workspaceErrorHandler = (error, req, res, next) => {
   console.error('JD WorkSpace request failed:', {
     method: req.method,
     path: req.path,
+    userId: req.wsUser?.id || null,
+    role: req.wsUser?.primaryRoleSlug || null,
+    correlationId: req.get ? req.get('x-request-id') || null : null,
     name: error.name,
     code: error.code,
+    message: error.message,
+    stack: error.stack,
   });
   if (res.headersSent) return next(error);
   const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 500
     ? error.status
     : 500;
   const message = status < 500
-    ? 'The request could not be processed.'
+    ? (error.message || 'The request could not be processed.')
     : 'An unexpected workspace server error occurred.';
+  if (req.accepts('html') && !req.path.startsWith('/api') && !req.path.endsWith('/json')) {
+    return res.status(status).render('error', {
+      title: status === 403 ? 'Access Denied' : (status === 404 ? 'Not Found' : 'Workspace Error'),
+      statusCode: status,
+      message,
+    });
+  }
   res.status(status).json({ error: message });
 };
 

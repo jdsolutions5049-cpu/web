@@ -1,0 +1,105 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Delivery</span>
+        <h1>Projects</h1>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% if (canManageProjects) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head">
+            <h2>Create Project</h2>
+            <p>Launch an internal or client project with team assignment and milestones.</p>
+          </div>
+          <form method="post" action="<%= wsBasePath %>/projects" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field"><span>Project Name *</span><input type="text" name="name" required></label>
+            <label class="ws-field">
+              <span>Category</span>
+              <select name="category">
+                <% categories.forEach((cat) => { %><option value="<%= cat %>"><%= cat %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Scope</span>
+              <select name="projectScope">
+                <option value="Internal">Internal</option>
+                <option value="Client">Client</option>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Client (if Client scope)</span>
+              <select name="clientId">
+                <option value="">None / Internal</option>
+                <% clients.forEach((c) => { %><option value="<%= c.id %>"><%= c.companyName %> (<%= c.clientCode %>)</option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Assigned Team</span>
+              <select name="teamId">
+                <option value="">Unassigned</option>
+                <% teams.forEach((t) => { %><option value="<%= t.id %>"><%= t.name %> (<%= t.teamCode %>)</option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Project Manager</span>
+              <select name="projectManagerId">
+                <option value="">Self</option>
+                <% managers.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Team Lead</span>
+              <select name="teamLeadId">
+                <option value="">Unassigned</option>
+                <% leads.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field"><span>Tech Stack</span><input type="text" name="techStack" placeholder="Node.js, MySQL, EJS"></label>
+            <label class="ws-field"><span>Budget (INR, restricted)</span><input type="number" step="0.01" name="budgetAmount"></label>
+            <label class="ws-field"><span>Start Date</span><input type="date" name="startDate"></label>
+            <label class="ws-field"><span>Target Date</span><input type="date" name="targetDate"></label>
+            <label class="ws-field"><span>GitHub Repo URL</span><input type="url" name="githubUrl" placeholder="https://github.com/..."></label>
+            <label class="ws-field" style="grid-column: 1 / -1;"><span>Description</span><textarea name="description" rows="2"></textarea></label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Create Project</button></div>
+          </form>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Project Portfolio</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Code</th><th>Project</th><th>Scope / Team</th><th>Status</th><th>Progress</th><th>Open</th></tr></thead>
+            <tbody>
+              <% if (!projects.length) { %><tr><td colspan="6" class="ws-empty">No projects assigned yet.</td></tr><% } %>
+              <% projects.forEach((p) => { %>
+                <tr>
+                  <td><code><%= p.projectCode %></code></td>
+                  <td><strong><%= p.name %></strong><br><small><%= p.category %></small></td>
+                  <td>
+                    <%= p.projectScope %><% if (p.client && canSeeClientSensitive) { %> • <%= p.client.companyName %><% } %><br>
+                    <small><%= p.team ? p.team.name : 'No team' %></small>
+                  </td>
+                  <td><span class="ws-badge is-info"><%= p.status %></span></td>
+                  <td><strong><%= p.progressPercent %>%</strong></td>
+                  <td><a href="<%= wsBasePath %>/projects/<%= p.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">Details</a></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

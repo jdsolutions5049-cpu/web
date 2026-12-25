@@ -1,0 +1,81 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div><span class="ws-eyebrow">Employee Lifecycle</span><h1>Onboarding Checklist &amp; Exit Management</h1></div>
+    </header>
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>My Onboarding Checklist</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Category</th><th>Item</th><th>HR Status</th><th>My Acknowledgement</th></tr></thead>
+            <tbody>
+              <% myItems.forEach((item) => { %>
+                <tr>
+                  <td><%= item.category %></td>
+                  <td><strong><%= item.title %></strong></td>
+                  <td><%= item.isCompleted ? 'Completed' : 'Pending' %></td>
+                  <td>
+                    <% if (!item.acknowledgedByEmployee) { %>
+                      <form method="post" action="<%= wsBasePath %>/ops/lifecycle/onboarding/<%= item.id %>/ack"><input type="hidden" name="_csrf" value="<%= wsCsrfToken %>"><button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Acknowledge</button></form>
+                    <% } else { %>Acknowledged<% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <% if (isHrOrAdmin) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Add Onboarding Checklist Item</h2></div>
+          <form method="post" action="<%= wsBasePath %>/ops/lifecycle/onboarding" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <div><label>Employee *</label><select name="employeeId" required><% employees.forEach((e) => { %><option value="<%= e.id %>"><%= e.employeeCode %> - <%= e.user ? e.user.fullName : '' %></option><% }) %></select></div>
+            <div><label>Category</label><select name="category"><option>Department &amp; Manager</option><option>Access &amp; Accounts</option><option>Documents</option><option>Orientation</option></select></div>
+            <div><label>Title *</label><input type="text" name="title" required placeholder="Read Employee Handbook"></div>
+            <div><button type="submit" class="ws-btn ws-btn-primary">Add Item</button></div>
+          </form>
+        </section>
+
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Employee Exit &amp; Clearance</h2></div>
+          <form method="post" action="<%= wsBasePath %>/ops/lifecycle/exit" class="ws-form-grid" style="margin-bottom:14px;">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <div><label>Employee *</label><select name="employeeId" required><% employees.forEach((e) => { %><option value="<%= e.id %>"><%= e.employeeCode %> - <%= e.user ? e.user.fullName : '' %></option><% }) %></select></div>
+            <div><label>Last Working Date *</label><input type="date" name="lastWorkingDate" required></div>
+            <div><label>Exit Reason *</label><input type="text" name="exitReason" required></div>
+            <div><button type="submit" class="ws-btn ws-btn-secondary">Initiate Exit</button></div>
+          </form>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Employee</th><th>LWD</th><th>Status</th><th>Finalize</th></tr></thead>
+              <tbody>
+                <% exits.forEach((ex) => { %>
+                  <tr>
+                    <td><%= ex.employee ? ex.employee.employeeCode : '' %> &mdash; <%= ex.user ? ex.user.fullName : '' %></td>
+                    <td><code><%= ex.lastWorkingDate %></code></td>
+                    <td><span class="ws-chip"><%= ex.status %></span></td>
+                    <td>
+                      <% if (ex.status !== 'Finalized') { %>
+                        <form method="post" action="<%= wsBasePath %>/ops/lifecycle/exit/<%= ex.id %>/finalize"><input type="hidden" name="_csrf" value="<%= wsCsrfToken %>"><button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Finalize &amp; Revoke Access</button></form>
+                      <% } else { %>Finalized<% } %>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

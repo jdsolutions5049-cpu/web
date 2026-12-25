@@ -1,0 +1,113 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'Company Settings & Governance', breadcrumb: 'Administration / Settings' }) %>
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <div class="ws-grid-2">
+        <section class="ws-panel" id="departments">
+          <div class="ws-panel-head">
+            <div><h2>Departments (<%= departments.length %>)</h2><p>Soft-deactivate only to preserve historical records.</p></div>
+            <a href="<%= wsBasePath %>/org/departments" class="ws-btn ws-btn-sm ws-btn-secondary">Full Org View</a>
+          </div>
+          <form method="post" action="<%= wsBasePath %>/org/departments" class="ws-form-grid" style="margin-bottom:14px;">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <div class="ws-field"><label>Code *</label><input type="text" name="code" required placeholder="ENG"></div>
+            <div class="ws-field"><label>Name *</label><input type="text" name="name" required placeholder="Engineering"></div>
+            <div class="ws-field" style="grid-column:1 / -1;"><label>Description</label><input type="text" name="description" placeholder="Core product engineering"></div>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Create Department</button></div>
+          </form>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Code</th><th>Department</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>
+                <% departments.forEach((d) => { %>
+                  <tr>
+                    <td><code><%= d.code %></code></td>
+                    <td><a href="<%= wsBasePath %>/org/departments/<%= d.id %>"><strong><%= d.name %></strong></a></td>
+                    <td><span class="ws-badge is-<%= d.isActive ? 'success' : 'danger' %>"><%= d.isActive ? 'Active' : 'Inactive' %></span></td>
+                    <td>
+                      <form method="post" action="<%= wsBasePath %>/admin/settings/departments/<%= d.id %>/toggle">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary"><%= d.isActive ? 'Deactivate' : 'Activate' %></button>
+                      </form>
+                    </td>
+                  </tr>
+                <% }) %>
+                <% if (!departments.length) { %><tr><td colspan="4" class="ws-empty">No departments created yet. Create your first department above.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="ws-panel" id="designations">
+          <div class="ws-panel-head"><div><h2>Designations (<%= designations.length %>)</h2><p>Associate designations with active departments; historical records are preserved.</p></div></div>
+          <% if (!departments.some((d) => d.isActive)) { %>
+            <div class="ws-alert ws-alert-warn">No active departments available yet. Create a department on the left first.</div>
+          <% } %>
+          <form method="post" action="<%= wsBasePath %>/admin/settings/designations" class="ws-form-grid" style="margin-bottom:14px;">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <div class="ws-field"><label>Designation Name *</label><input type="text" name="name" required placeholder="Senior Backend Engineer"></div>
+            <div class="ws-field"><label>Department</label>
+              <select name="departmentId">
+                <option value="">Company-Wide / Unassigned</option>
+                <% departments.filter((d) => d.isActive).forEach((d) => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %>
+              </select>
+            </div>
+            <div class="ws-field" style="grid-column:1 / -1;"><label>Description</label><input type="text" name="description" placeholder="Role scope and seniority"></div>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Add Designation</button></div>
+          </form>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Designation</th><th>Department</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody>
+                <% designations.forEach((des) => { %>
+                  <tr>
+                    <td><strong><%= des.name %></strong></td>
+                    <td><%= des.department ? des.department.name : '—' %></td>
+                    <td><span class="ws-badge is-<%= des.isActive ? 'success' : 'danger' %>"><%= des.isActive ? 'Active' : 'Inactive' %></span></td>
+                    <td>
+                      <div class="ws-inline-actions">
+                        <form method="post" action="<%= wsBasePath %>/admin/settings/designations/<%= des.id %>/toggle">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary"><%= des.isActive ? 'Deactivate' : 'Activate' %></button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                <% }) %>
+                <% if (!designations.length) { %><tr><td colspan="4" class="ws-empty">No designations defined yet.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div><h2>Roles &amp; Permissions Governance</h2><p>Role assignments are managed in People &amp; Roles and audited in the central Audit Trail. Shift UI is disabled by policy.</p></div>
+          <a href="<%= wsBasePath %>/admin/users" class="ws-btn ws-btn-sm ws-btn-primary">Manage Role Assignments</a>
+        </div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Role Name</th><th>Slug</th><th>Level</th><th>Description</th></tr></thead>
+            <tbody>
+              <% roles.forEach((r) => { %>
+                <tr>
+                  <td><strong><%= r.name %></strong></td>
+                  <td><code><%= r.slug %></code></td>
+                  <td><%= r.hierarchyLevel %></td>
+                  <td><%= r.description || '—' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

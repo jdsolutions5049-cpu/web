@@ -21,7 +21,7 @@
         <article class="ws-stat-card"><span>Assigned Interns</span><strong><%= department.interns.length %></strong></article>
       </section>
 
-      <% if (canManage) { %>
+      <% if (canManageDepartments) { %>
         <section class="ws-panel">
           <div class="ws-panel-head"><h2>Edit Department</h2></div>
           <form method="post" action="<%= wsBasePath %>/org/departments/<%= department.id %>" class="ws-form-grid">
@@ -49,7 +49,9 @@
             <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Save Changes</button></div>
           </form>
         </section>
+      <% } %>
 
+      <% if (canManage) { %>
         <section class="ws-panel">
           <div class="ws-panel-head"><h2>Assign Members</h2></div>
           <div class="ws-form-grid">

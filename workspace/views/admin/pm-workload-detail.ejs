@@ -1,0 +1,70 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: `PM Workload: ${pm.fullName}`, breadcrumb: 'Projects / PM Workload / Detail' }) %>
+    <div class="ws-content">
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div><h2><%= pm.fullName %> (@<%= pm.username %>)</h2><p><%= pm.email %></p></div>
+          <a href="<%= wsBasePath %>/admin/projects/workload" class="ws-btn ws-btn-sm ws-btn-ghost">Back to PM Workload</a>
+        </div>
+        <% if (!projectDetails.length) { %>
+          <div class="ws-empty-box"><strong>No projects currently assigned to this Project Manager.</strong></div>
+        <% } else { %>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Project</th><th>Client</th><th>Status</th><th>Health</th><th>Progress</th><th>Team</th><th>Overdue Tasks</th><th>Recovery / Explanation</th></tr></thead>
+              <tbody>
+                <% projectDetails.forEach((d) => { %>
+                  <tr>
+                    <td><a href="<%= wsBasePath %>/admin/projects/<%= d.project.id %>"><code><%= d.project.projectCode %></code> <strong><%= d.project.name %></strong></a></td>
+                    <td><%= d.project.client ? d.project.client.companyName : 'Internal' %></td>
+                    <td><%= d.project.status %></td>
+                    <td><span class="ws-badge is-<%= ['On Track','Completed'].includes(d.health) ? 'success' : (d.health === 'Delayed' ? 'danger' : 'warn') %>"><%= d.health %></span></td>
+                    <td><%= d.progress.label %></td>
+                    <td><%= (d.project.projectMemberships || []).length %></td>
+                    <td><%= d.overdueTasks.length %></td>
+                    <td><small><%= d.project.recoveryPlan || d.project.delayReason || '—' %></small></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </section>
+
+      <div class="ws-grid-2">
+        <section class="ws-panel">
+          <div class="ws-panel-head"><div><h2>Tasks Across Assigned Projects (<%= tasks.length %>)</h2></div></div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Code</th><th>Task</th><th>Assignee</th><th>Status</th><th>Due</th></tr></thead>
+              <tbody>
+                <% tasks.slice(0, 25).forEach((t) => { %>
+                  <tr><td><code><%= t.taskCode %></code></td><td><%= t.title %></td><td><%= t.assignee ? t.assignee.fullName : '—' %></td><td><%= t.status %></td><td><%= t.dueDate || '—' %></td></tr>
+                <% }) %>
+                <% if (!tasks.length) { %><tr><td colspan="5" class="ws-empty">No tasks assigned.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><div><h2>Submitted Deliverables &amp; Activity</h2></div></div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Deliverable</th><th>Submitter</th><th>Status</th></tr></thead>
+              <tbody>
+                <% deliverables.slice(0, 15).forEach((dl) => { %>
+                  <tr><td><strong><%= dl.title %></strong></td><td><%= dl.submitter ? dl.submitter.fullName : '—' %></td><td><%= dl.status %></td></tr>
+                <% }) %>
+                <% if (!deliverables.length) { %><tr><td colspan="3" class="ws-empty">No deliverables submitted yet.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

@@ -1,0 +1,26 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'Reports & Analytics (PDF & Excel)', breadcrumb: 'Governance / Reports & Analytics' }) %>
+    <div class="ws-content">
+      <section class="ws-panel">
+        <div class="ws-panel-head"><div><h2>Export Authorized Reports</h2><p>Download structured reports in PDF or Excel (.xlsx) format.</p></div></div>
+        <form method="get" action="<%= wsBasePath %>/admin/reports/export" class="ws-form-grid">
+          <div class="ws-field"><label>Report Type</label><select name="type"><% reportTypes.forEach((r) => { %><option value="<%= r.key %>"><%= r.label %></option><% }) %></select></div>
+          <div class="ws-field"><label>Start Date</label><input type="date" name="startDate"></div>
+          <div class="ws-field"><label>End Date</label><input type="date" name="endDate"></div>
+          <div class="ws-field"><label>Department (optional)</label><select name="departmentId"><option value="">All</option><% departments.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %></select></div>
+          <div class="ws-field"><label>Project (optional)</label><select name="projectId"><option value="">All</option><% projects.forEach((p) => { %><option value="<%= p.id %>"><%= p.projectCode %> - <%= p.name %></option><% }) %></select></div>
+          <div class="ws-field"><label>Person (optional)</label><select name="userId"><option value="">All</option><% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %></option><% }) %></select></div>
+          <div class="ws-field"><label>Status (optional)</label><select name="status"><option value="">All</option><option value="Planning">Planning</option><option value="In Progress">In Progress</option><option value="Completed">Completed</option><option value="On Hold">On Hold</option><option value="Pending">Pending</option><option value="Approved">Approved</option><option value="Present">Present</option><option value="Late">Late</option></select></div>
+          <div style="grid-column:1 / -1;" class="ws-inline-form">
+            <button type="submit" name="format" value="pdf" class="ws-btn ws-btn-primary">Download PDF</button>
+            <button type="submit" name="format" value="xlsx" class="ws-btn ws-btn-secondary">Download Excel (.xlsx)</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

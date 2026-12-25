@@ -1,0 +1,41 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'Live Workforce Monitor', breadcrumb: 'Operations / Live Workforce (30s Refresh)' }) %>
+    <div class="ws-content">
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div><h2>Active Workforce Status</h2><p>Transparent check-in, work mode, project, task, and consented monitoring state.</p></div>
+          <div class="ws-inline-actions">
+            <span class="ws-chip" id="lmTimestamp">Updated: <%= refreshedAtIst %> IST</span>
+            <button type="button" id="lmRefreshBtn" class="ws-btn ws-btn-sm ws-btn-primary">Refresh Now</button>
+          </div>
+        </div>
+        <div class="ws-panel-head">
+          <h2>Active Workforce &amp; Desktop Agent Status</h2>
+          <p>Work status is tracked separately from desktop monitoring agent connectivity (15-min interval, 30-day retention, explicit consent &amp; visible indicator).</p>
+        </div>
+        <div class="ws-table-wrap">
+          <table class="ws-table" id="lmTable" data-base-path="<%= wsBasePath %>">
+            <thead><tr><th>Person</th><th>Work Status</th><th>Mode</th><th>Project</th><th>Task</th><th>Monitoring Agent</th><th>Consent / Indicator</th></tr></thead>
+            <tbody>
+              <% rows.forEach((r) => { %>
+                <tr>
+                  <td><a href="<%= wsBasePath %>/admin/users/<%= r.user.id %>"><strong><%= r.user.fullName %></strong></a></td>
+                  <td><span class="ws-chip"><%= r.workStatus %></span></td>
+                  <td><%= r.workMode %></td>
+                  <td><%= r.project %></td>
+                  <td><%= r.task %></td>
+                  <td><span class="ws-chip"><%= r.monitoringStatus %></span></td>
+                  <td><%= r.consentAccepted ? 'Consented' : 'No Consent' %> / <%= r.indicatorActive ? 'Indicator ON' : 'OFF' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

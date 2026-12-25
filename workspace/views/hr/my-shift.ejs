@@ -1,0 +1,55 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Schedule</span>
+        <h1>My Assigned Shift</h1>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Current Effective Shift</h2>
+          <p>Shifts are assigned and managed by HR.</p>
+        </div>
+        <% if (currentShift && currentShift.shift) { %>
+          <div class="ws-kv-grid">
+            <div><span>Shift Name</span><strong><%= currentShift.shift.name %></strong></div>
+            <div><span>Timings</span><strong><%= currentShift.shift.startTime %> – <%= currentShift.shift.endTime %></strong></div>
+            <div><span>Grace Period</span><strong><%= currentShift.shift.graceMinutes %> minutes</strong></div>
+            <div><span>Working Days</span><strong><%= Array.isArray(currentShift.shift.workingDays) ? currentShift.shift.workingDays.join(', ') : '' %></strong></div>
+            <div><span>Effective From</span><strong><%= currentShift.effectiveDate %></strong></div>
+            <div><span>Break Policy</span><strong><%= currentShift.shift.breakPolicyNote || 'Standard' %></strong></div>
+          </div>
+        <% } else { %>
+          <p class="ws-empty">No individual shift assigned yet. Contact HR.</p>
+        <% } %>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>My Shift History</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Shift</th><th>Effective</th><th>Assigned By</th><th>Reason</th></tr></thead>
+            <tbody>
+              <% if (!assignments.length) { %><tr><td colspan="4" class="ws-empty">No shift history.</td></tr><% } %>
+              <% assignments.forEach((a) => { %>
+                <tr>
+                  <td><strong><%= a.shift ? a.shift.name : '—' %></strong></td>
+                  <td><%= a.effectiveDate %><%= a.endDate ? ` → ${a.endDate}` : ' (Current)' %></td>
+                  <td><%= a.changer ? a.changer.fullName : '—' %></td>
+                  <td><%= a.reason || '—' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

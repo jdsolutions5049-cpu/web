@@ -1,0 +1,120 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'Decision Register', breadcrumb: 'Governance / Decision Register' }) %>
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-hero-band">
+        <div>
+          <h2>Organizational Decision Log</h2>
+          <p>Permanent searchable record of company, department, and project decisions with rationale and ownership.</p>
+        </div>
+        <% if (canRecord) { %>
+          <button type="button" class="ws-btn ws-btn-sm ws-btn-primary" id="openRecordDecisionBtn"><i class="bi bi-plus-lg"></i> Record New Decision</button>
+        <% } %>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div>
+            <h2>Decision Register (<%= decisions.length %>)</h2>
+            <p>Distinct from <strong>Approval Center</strong> for pending requests and <strong>Audit Trail</strong> for system logs.</p>
+          </div>
+        </div>
+
+        <form method="get" action="<%= wsBasePath %>/decisions" class="ws-filter-bar" style="margin-bottom:16px;">
+          <input type="text" name="q" value="<%= q %>" placeholder="Search code, title, decision, rationale...">
+          <select name="scopeType">
+            <option value="">All Scopes</option>
+            <option value="company" <%= scopeFilter === 'company' ? 'selected' : '' %>>Company</option>
+            <option value="department" <%= scopeFilter === 'department' ? 'selected' : '' %>>Department</option>
+            <option value="project" <%= scopeFilter === 'project' ? 'selected' : '' %>>Project</option>
+          </select>
+          <select name="projectId">
+            <option value="">All Projects</option>
+            <% projects.forEach((p) => { %><option value="<%= p.id %>" <%= projectFilter === p.id ? 'selected' : '' %>><%= p.projectCode %> - <%= p.name %></option><% }) %>
+          </select>
+          <select name="status">
+            <option value="">All Statuses</option>
+            <option value="Active" <%= statusFilter === 'Active' ? 'selected' : '' %>>Active</option>
+            <option value="Superseded" <%= statusFilter === 'Superseded' ? 'selected' : '' %>>Superseded</option>
+            <option value="Withdrawn" <%= statusFilter === 'Withdrawn' ? 'selected' : '' %>>Withdrawn</option>
+          </select>
+          <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Filter</button>
+          <a href="<%= wsBasePath %>/decisions" class="ws-btn ws-btn-sm ws-btn-ghost">Reset</a>
+        </form>
+
+        <% if (!decisions.length) { %>
+          <div class="ws-empty-box">
+            <strong>No decisions recorded yet.</strong>
+            <p>Use the Decision Register to document major company policies, project scope/deadline changes, PM replacements, and client commitments along with their rationale.</p>
+            <% if (canRecord) { %>
+              <button type="button" class="ws-btn ws-btn-primary" onclick="document.getElementById('recordDecisionModal').hidden=false;">Record New Decision</button>
+            <% } %>
+          </div>
+        <% } else { %>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Decision ID</th><th>Title &amp; Final Decision</th><th>Scope / Project</th><th>Owner</th><th>Effective</th><th>Status</th><th>Superseded By</th><th>Open</th></tr></thead>
+              <tbody>
+                <% decisions.forEach((d) => { %>
+                  <tr>
+                    <td><code><%= d.decisionCode %></code></td>
+                    <td>
+                      <a href="<%= wsBasePath %>/decisions/<%= d.id %>"><strong><%= d.title %></strong></a><br>
+                      <small><%= d.decisionText %></small>
+                    </td>
+                    <td><span class="ws-chip"><%= d.scopeType %></span><% if (d.project) { %><br><small><%= d.project.projectCode %></small><% } %></td>
+                    <td><%= d.owner ? d.owner.fullName : '—' %></td>
+                    <td><%= d.effectiveDate || '—' %></td>
+                    <td><span class="ws-badge is-<%= d.status === 'Active' ? 'success' : (d.status === 'Superseded' ? 'warn' : 'neutral') %>"><%= d.status %></span></td>
+                    <td><% if (d.supersededBy) { %><a href="<%= wsBasePath %>/decisions/<%= d.supersededBy.id %>"><code><%= d.supersededBy.decisionCode %></code></a><% } else { %>—<% } %></td>
+                    <td><a href="<%= wsBasePath %>/decisions/<%= d.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">Details</a></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- Record New Decision Modal -->
+<div class="ws-modal-backdrop" id="recordDecisionModal" hidden>
+  <div class="ws-modal" style="width:min(760px, 100%);" role="dialog" aria-modal="true" aria-labelledby="rdModalTitle">
+    <div class="ws-modal-head">
+      <h3 id="rdModalTitle">Record New Decision</h3>
+      <button type="button" class="ws-btn ws-btn-sm ws-btn-ghost" data-close-overlay>Cancel</button>
+    </div>
+    <form method="post" action="<%= wsBasePath %>/decisions" class="ws-form-grid">
+      <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+      <div class="ws-field" style="grid-column:1 / -1;"><label for="decTitle">Decision Title *</label><input id="decTitle" type="text" name="title" required maxlength="200" placeholder="e.g. Adopt Milestone-Based Client Sign-Off"></div>
+      <div class="ws-field"><label for="decScope">Scope</label><select id="decScope" name="scopeType"><option value="company">Company</option><option value="department">Department</option><option value="project">Project</option></select></div>
+      <div class="ws-field"><label for="decOwner">Decision Owner</label><select id="decOwner" name="ownerUserId"><% users.forEach((u) => { %><option value="<%= u.id %>" <%= u.id === wsUser.id ? 'selected' : '' %>><%= u.fullName %></option><% }) %></select></div>
+      <div class="ws-field"><label for="decProj">Project (if Project scope)</label><select id="decProj" name="projectId"><option value="">—</option><% projects.forEach((p) => { %><option value="<%= p.id %>"><%= p.projectCode %> - <%= p.name %></option><% }) %></select></div>
+      <div class="ws-field"><label for="decDept">Department (if Dept scope)</label><select id="decDept" name="departmentId"><option value="">—</option><% departments.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %></select></div>
+      <div class="ws-field"><label for="decMeeting">Related Meeting (optional)</label><select id="decMeeting" name="meetingId"><option value="">—</option><% meetings.forEach((m) => { %><option value="<%= m.id %>"><%= m.title %></option><% }) %></select></div>
+      <div class="ws-field"><label for="decApproval">Approval Reference (optional)</label><select id="decApproval" name="approvalRequestId"><option value="">—</option><% approvalRequests.forEach((a) => { %><option value="<%= a.id %>">#<%= a.id %> · <%= a.title %></option><% }) %></select></div>
+      <div class="ws-field"><label for="decEff">Effective Date</label><input id="decEff" type="date" name="effectiveDate"></div>
+      <div class="ws-field"><label for="decSupersede">Supersedes Previous Decision</label><select id="decSupersede" name="supersedeDecisionId"><option value="">None</option><% activeDecisions.forEach((ad) => { %><option value="<%= ad.id %>"><%= ad.decisionCode %> - <%= ad.title %></option><% }) %></select></div>
+      <div class="ws-field" style="grid-column:1 / -1;"><label for="decStmt">Decision Statement</label><input id="decStmt" type="text" name="statement" placeholder="Concise one-line summary of the decision"></div>
+      <div class="ws-field" style="grid-column:1 / -1;"><label for="decCtx">Context / Problem</label><textarea id="decCtx" name="contextProblem" rows="2" placeholder="What problem or trigger led to this decision?"></textarea></div>
+      <div class="ws-field" style="grid-column:1 / -1;"><label for="decOpt">Options Considered</label><textarea id="decOpt" name="optionsConsidered" rows="2" placeholder="Alternatives evaluated..."></textarea></div>
+      <div class="ws-field" style="grid-column:1 / -1;"><label for="decFinal">Final Decision *</label><textarea id="decFinal" name="decisionText" rows="2" required placeholder="Exact decision adopted..."></textarea></div>
+      <div class="ws-field" style="grid-column:1 / -1;"><label for="decRat">Reason / Rationale</label><textarea id="decRat" name="rationale" rows="2" placeholder="Why this option was chosen..."></textarea></div>
+      <div class="ws-field"><label for="decAff">Affected People / Teams</label><input id="decAff" type="text" name="affectedPeople" placeholder="e.g. Engineering, Project Managers"></div>
+      <div class="ws-field"><label for="decLinks">Related Links / Docs</label><input id="decLinks" type="text" name="referenceLinks" placeholder="URLs or document references"></div>
+      <div class="ws-field" style="grid-column:1 / -1;"><label for="decFollow">Follow-up Actions</label><textarea id="decFollow" name="followUpActions" rows="2" placeholder="Next steps and owners..."></textarea></div>
+      <div class="ws-form-actions ws-inline-actions">
+        <button type="submit" class="ws-btn ws-btn-primary">Record Decision</button>
+        <button type="button" class="ws-btn ws-btn-ghost" data-close-overlay>Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+<%- include('../partials/footer') %>

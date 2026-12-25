@@ -1,0 +1,68 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Culture &amp; Appreciation</span>
+        <h1>Performance Recognition</h1>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% if (canAward) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head">
+            <h2>Award Recognition Badge</h2>
+            <p>Celebrate positive contributions, consistency, innovation, and teamwork.</p>
+          </div>
+          <form method="post" action="<%= wsBasePath %>/career/recognition" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field">
+              <span>Recipient *</span>
+              <select name="recipientUserId" required>
+                <option value="">Select member</option>
+                <% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %> (@<%= u.username %>)</option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Badge Type</span>
+              <select name="badgeType">
+                <% badgeTypes.forEach((b) => { %><option value="<%= b %>"><%= b %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field"><span>Period *</span><input type="text" name="periodLabel" required placeholder="e.g. Dec 2026"></label>
+            <label class="ws-field" style="grid-column: 1 / -1;"><span>Appreciation Message *</span><textarea name="message" rows="2" required></textarea></label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Award Recognition</button></div>
+          </form>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Recognition Wall</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Recipient</th><th>Badge</th><th>Period</th><th>Appreciation</th><th>Awarded By</th></tr></thead>
+            <tbody>
+              <% if (!recognitions.length) { %><tr><td colspan="5" class="ws-empty">No recognition badges awarded yet.</td></tr><% } %>
+              <% recognitions.forEach((r) => { %>
+                <tr>
+                  <td><strong><%= r.recipient ? r.recipient.fullName : '—' %></strong></td>
+                  <td><span class="ws-badge is-success"><%= r.badgeType %></span></td>
+                  <td><%= r.periodLabel %></td>
+                  <td><%= r.message %></td>
+                  <td><%= r.awarder ? r.awarder.fullName : '—' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

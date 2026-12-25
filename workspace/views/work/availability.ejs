@@ -1,0 +1,33 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div><span class="ws-eyebrow">Remote Work &amp; Operations</span><h1>Team Availability Board &mdash; <%= today %></h1></div>
+    </header>
+    <div class="ws-content">
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Transparent Workforce Status</h2><p>Based strictly on attendance, work mode, break state, and daily work plans.</p></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Member</th><th>Work Mode</th><th>Attendance</th><th>Availability</th><th>Daily Plan</th><th>Blockers</th></tr></thead>
+            <tbody>
+              <% board.forEach((row) => { %>
+                <tr>
+                  <td><strong><%= row.user.fullName %></strong> <small>@<%= row.user.username %></small></td>
+                  <td><%= row.workMode %></td>
+                  <td><span class="ws-chip"><%= row.attendanceStatus %></span></td>
+                  <td><span class="ws-chip"><%= row.availability %></span></td>
+                  <td><%= row.morningPlan %></td>
+                  <td><%= row.blockers || '—' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

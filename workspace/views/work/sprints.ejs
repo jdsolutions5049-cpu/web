@@ -1,0 +1,86 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Agile Planning</span>
+        <h1>Sprints</h1>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% if (canManageSprints) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Create Sprint</h2></div>
+          <form method="post" action="<%= wsBasePath %>/work/sprints" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field"><span>Sprint Name *</span><input type="text" name="name" required placeholder="e.g. Sprint 1 — Core API"></label>
+            <label class="ws-field">
+              <span>Project</span>
+              <select name="projectId" required>
+                <option value="">Select assigned project</option>
+                <% (typeof creatableProjects !== 'undefined' ? creatableProjects : projects).forEach((p) => { %><option value="<%= p.id %>"><%= p.projectCode %> — <%= p.name %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field"><span>Start Date *</span><input type="date" name="startDate" required></label>
+            <label class="ws-field"><span>End Date *</span><input type="date" name="endDate" required></label>
+            <label class="ws-field">
+              <span>Status</span>
+              <select name="status">
+                <option value="Planned">Planned</option>
+                <option value="Active">Active</option>
+              </select>
+            </label>
+            <label class="ws-field"><span>Sprint Goal</span><input type="text" name="goal" placeholder="Key deliverables for this sprint"></label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Create Sprint</button></div>
+          </form>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Sprint History &amp; Active Sprints</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Code</th><th>Sprint</th><th>Project</th><th>Dates</th><th>Tasks</th><th>Status</th><% if (canManageSprints) { %><th>Update</th><% } %></tr></thead>
+            <tbody>
+              <% if (!sprints.length) { %><tr><td colspan="<%= canManageSprints ? 7 : 6 %>" class="ws-empty">No sprints created yet.</td></tr><% } %>
+              <% sprints.forEach((s) => { %>
+                <tr>
+                  <td><code><%= s.sprintCode %></code></td>
+                  <td><strong><%= s.name %></strong><br><small><%= s.goal || '' %></small></td>
+                  <td><%= s.project ? s.project.name : 'All' %></td>
+                  <td><%= s.startDate %> → <%= s.endDate %></td>
+                  <td><%= s.tasks ? s.tasks.length : 0 %></td>
+                  <td><span class="ws-badge is-info"><%= s.status %></span></td>
+                  <% if (canManageSprints) { %>
+                    <td>
+                      <% if (typeof s.canManageRow === 'undefined' || s.canManageRow) { %>
+                        <form method="post" action="<%= wsBasePath %>/work/sprints/<%= s.id %>/status" class="ws-inline-form">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <select name="status">
+                            <option value="Planned" <%= s.status === 'Planned' ? 'selected' : '' %>>Planned</option>
+                            <option value="Active" <%= s.status === 'Active' ? 'selected' : '' %>>Active</option>
+                            <option value="Completed" <%= s.status === 'Completed' ? 'selected' : '' %>>Completed</option>
+                          </select>
+                          <button type="submit" class="ws-btn ws-btn-sm">Save</button>
+                        </form>
+                      <% } else { %>
+                        <small class="ws-muted">View Only</small>
+                      <% } %>
+                    </td>
+                  <% } %>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

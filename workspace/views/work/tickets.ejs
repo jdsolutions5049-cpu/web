@@ -1,0 +1,68 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Task Support</span>
+        <h1>Task Issues &amp; Tickets</h1>
+      </div>
+      <div class="ws-inline-actions">
+        <a href="<%= wsBasePath %>/work/tasks" class="ws-btn ws-btn-secondary">Back to Tasks</a>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Tickets (<%= tickets.length %>)</h2>
+          <form method="get" action="<%= wsBasePath %>/work/tickets" class="ws-inline-actions">
+            <select name="status" onchange="this.form.submit()">
+              <option value="">All Statuses</option>
+              <% statuses.forEach((s) => { %>
+                <option value="<%= s %>" <%= statusFilter === s ? 'selected' : '' %>><%= s %></option>
+              <% }) %>
+            </select>
+          </form>
+        </div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead>
+              <tr><th>Ticket</th><th>Project / Task</th><th>Category</th><th>Raised By</th><th>Assigned PM</th><th>Status</th><th>Updated</th></tr>
+            </thead>
+            <tbody>
+              <% if (!tickets.length) { %>
+                <tr><td colspan="7" class="ws-empty">No task issue tickets found.</td></tr>
+              <% } %>
+              <% tickets.forEach((t) => { %>
+                <tr>
+                  <td>
+                    <a href="<%= wsBasePath %>/work/tickets/<%= t.id %>"><strong><%= t.ticketCode %></strong></a><br>
+                    <small><%= t.subject %></small>
+                  </td>
+                  <td>
+                    <%= t.project ? `${t.project.projectCode} — ${t.project.name}` : '—' %><br>
+                    <small><%= t.task ? `${t.task.taskCode}: ${t.task.title}` : '—' %></small>
+                  </td>
+                  <td><span class="ws-chip"><%= t.category %></span></td>
+                  <td><%= t.raiser ? t.raiser.fullName : '—' %></td>
+                  <td>
+                    <%= t.assignedPm ? t.assignedPm.fullName : 'Unassigned' %>
+                    <% if (t.assignedPm && t.assignedPm.email) { %><br><small><%= t.assignedPm.email %></small><% } %>
+                  </td>
+                  <td><span class="ws-badge is-<%= t.status === 'Resolved' || t.status === 'Closed' ? 'ok' : (t.status === 'Waiting for Intern' ? 'warn' : 'info') %>"><%= t.status %></span></td>
+                  <td><small><%= new Date(t.updatedAt).toLocaleString() %></small></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

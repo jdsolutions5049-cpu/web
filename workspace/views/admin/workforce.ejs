@@ -1,0 +1,57 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'Workforce Directory (360°)', breadcrumb: 'People / Workforce 360°' }) %>
+    <div class="ws-content">
+      <section class="ws-panel">
+        <form method="get" action="<%= wsBasePath %>/admin/workforce" class="ws-inline-form" style="margin-bottom:14px;">
+          <input type="text" name="q" value="<%= q %>" placeholder="Name, username, or email...">
+          <select name="kind"><option value="all" <%= kind==='all'?'selected':'' %>>All (Employees &amp; Interns)</option><option value="employee" <%= kind==='employee'?'selected':'' %>>Employees</option><option value="intern" <%= kind==='intern'?'selected':'' %>>Interns</option></select>
+          <select name="status"><option value="">All Statuses</option><option value="active" <%= statusFilter==='active'?'selected':'' %>>Active</option><option value="pending" <%= statusFilter==='pending'?'selected':'' %>>Pending</option><option value="inactive" <%= statusFilter==='inactive'?'selected':'' %>>Inactive</option><option value="blocked" <%= statusFilter==='blocked'?'selected':'' %>>Blocked</option></select>
+          <select name="departmentId"><option value="">All Departments</option><% departments.forEach((d) => { %><option value="<%= d.id %>" <%= departmentId===d.id?'selected':'' %>><%= d.name %></option><% }) %></select>
+          <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Filter</button>
+        </form>
+
+        <h3>Employees (<%= employees.length %>)</h3>
+        <div class="ws-table-wrap" style="margin-bottom:18px;">
+          <table class="ws-table">
+            <thead><tr><th>ID</th><th>Name</th><th>Department</th><th>Designation</th><th>Status</th><th>360&deg; Profile</th></tr></thead>
+            <tbody>
+              <% employees.forEach((e) => { %>
+                <tr>
+                  <td><code><%= e.employeeCode %></code></td>
+                  <td><strong><%= e.user.fullName %></strong> <small>@<%= e.user.username %></small></td>
+                  <td><%= e.department ? e.department.name : (e.departmentName || '—') %></td>
+                  <td><%= e.designation %></td>
+                  <td><span class="ws-chip"><%= e.user.status %></span></td>
+                  <td><a href="<%= wsBasePath %>/admin/users/<%= e.user.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">Inspect 360&deg;</a></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Interns (<%= interns.length %>)</h3>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>ID</th><th>Name</th><th>Domain</th><th>Mentor</th><th>Status</th><th>360&deg; Profile</th></tr></thead>
+            <tbody>
+              <% interns.forEach((i) => { %>
+                <tr>
+                  <td><code><%= i.internCode %></code></td>
+                  <td><strong><%= i.user.fullName %></strong> <small>@<%= i.user.username %></small></td>
+                  <td><%= i.domain ? i.domain.name : '—' %></td>
+                  <td><%= i.mentor ? i.mentor.fullName : '—' %></td>
+                  <td><span class="ws-chip"><%= i.user.status %></span></td>
+                  <td><a href="<%= wsBasePath %>/admin/users/<%= i.user.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">Inspect 360&deg;</a></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

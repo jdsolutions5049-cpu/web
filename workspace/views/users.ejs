@@ -2,49 +2,290 @@
 <div class="ws-layout">
   <%- include('partials/sidebar') %>
   <div class="ws-main">
-    <header class="ws-topbar">
-      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation">
-        <i class="bi bi-list"></i>
-      </button>
-      <div>
-        <span class="ws-eyebrow">HR &amp; Admin</span>
-        <h1>People &amp; Roles</h1>
-      </div>
-    </header>
+    <%- include('partials/topbar', { pageTitle: 'People & Roles', breadcrumb: 'People / Directory & Access' }) %>
     <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-hero-band">
+        <div>
+          <h2>Workforce &amp; Access Directory</h2>
+          <p>Onboard staff, manage operational roles, and monitor truthful invitation &amp; account activation states across <%= totalCount %> person(s).</p>
+        </div>
+        <% if (isSuperAdmin) { %>
+          <div class="ws-chip-row">
+            <a href="#addNewPersonPanel" class="ws-btn ws-btn-sm ws-btn-primary"><i class="bi bi-person-plus"></i> Add New Person</a>
+            <a href="#manageRolesPanel" class="ws-btn ws-btn-sm ws-btn-secondary"><i class="bi bi-shield-check"></i> Manage Existing Roles</a>
+          </div>
+        <% } %>
+      </section>
+
+      <% if (isSuperAdmin) { %>
+        <div class="ws-grid-2">
+          <section class="ws-panel" id="addNewPersonPanel">
+            <div class="ws-panel-head">
+              <div>
+                <h2>1. Add New Person</h2>
+                <p>Create a new Employee or HR account in one step. Selecting <strong>HR</strong> activates directly under Super Admin policy and sends an onboarding invitation.</p>
+              </div>
+            </div>
+            <form method="post" action="<%= wsBasePath %>/admin/users/create-person" class="ws-form-grid">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <div class="ws-field"><label for="npFullName">Full Name *</label><input id="npFullName" type="text" name="fullName" required placeholder="Priya Sharma"></div>
+              <div class="ws-field"><label for="npEmail">Official Email *</label><input id="npEmail" type="email" name="email" required placeholder="priya@company.com"></div>
+              <div class="ws-field"><label for="npPhone">Phone</label><input id="npPhone" type="text" name="phone" placeholder="9876543210"></div>
+              <div class="ws-field"><label for="npRole">Initial Role *</label>
+                <select id="npRole" name="initialRole" required>
+                  <option value="hr">HR (Direct Super Admin Activation)</option>
+                  <option value="employee">Employee</option>
+                  <option value="project_manager">Project Manager (Employee + PM)</option>
+                  <option value="team_lead">Team Lead (Employee + TL)</option>
+                  <option value="mentor">Mentor (Employee + Mentor)</option>
+                </select>
+              </div>
+              <div class="ws-field"><label for="npDept">Department</label>
+                <select id="npDept" name="departmentId">
+                  <option value="">Default for Role</option>
+                  <% departments.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %>
+                </select>
+              </div>
+              <div class="ws-field"><label for="npDesig">Designation</label><input id="npDesig" type="text" name="designation" placeholder="e.g. HR Executive / Engineer"></div>
+              <div class="ws-field">
+                <label for="npJoining">Joining Date</label>
+                <input id="npJoining" type="date" name="joiningDate">
+                <span class="ws-help">Actual employment joining date. Leave blank if not yet joined (never auto-set to today).</span>
+              </div>
+              <div class="ws-field">
+                <label for="npUsername">Username (optional)</label>
+                <input id="npUsername" type="text" name="username" placeholder="Auto-generated if blank">
+              </div>
+              <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Create Person &amp; Send Invite</button></div>
+            </form>
+          </section>
+
+          <section class="ws-panel">
+            <div class="ws-panel-head">
+              <div>
+                <h2>2. Manage Existing Roles</h2>
+                <p>Grant operational roles (such as <strong>Project Manager</strong>, <strong>HR</strong>, <strong>Team Lead</strong>, or <strong>Mentor</strong>) to an existing Employee without creating a duplicate account.</p>
+              </div>
+            </div>
+            <form method="post" action="<%= wsBasePath %>/admin/users/assign-role" class="ws-form-grid">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <div class="ws-field" style="grid-column:1 / -1;">
+                <label for="mrUserId">Select Existing Person *</label>
+                <select id="mrUserId" name="userId" required>
+                  <option value="">Choose an existing employee...</option>
+                  <% allEmployees.forEach((e) => { if (e.user) {
+                    const rNames = (e.user.roles || []).map((r) => r.name).join(', ') || 'No roles';
+                  %>
+                    <option value="<%= e.user.id %>"><%= e.user.fullName %> (<%= e.employeeCode %> · @<%= e.user.username %>) — [<%= rNames %>]</option>
+                  <% } }) %>
+                </select>
+              </div>
+              <div class="ws-field">
+                <label for="mrRoleSlug">Role to Add *</label>
+                <select id="mrRoleSlug" name="roleSlug" required>
+                  <option value="project_manager" selected>Project Manager</option>
+                  <option value="hr">HR</option>
+                  <option value="team_lead">Team Lead</option>
+                  <option value="mentor">Mentor</option>
+                  <option value="employee">Employee</option>
+                </select>
+              </div>
+              <div class="ws-field">
+                <label for="mrDept">Department (optional update)</label>
+                <select id="mrDept" name="departmentId">
+                  <option value="">Keep current</option>
+                  <% departments.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %>
+                </select>
+              </div>
+              <div class="ws-field" style="grid-column:1 / -1;">
+                <label for="mrDesig">Designation (optional update)</label>
+                <input id="mrDesig" type="text" name="designation" placeholder="Leave blank to keep current designation">
+                <span class="ws-help">Adding an operational role preserves the person's Joining Date, Account Status, and existing Employee profile. Assigning Project Manager makes them available in Project Control.</span>
+              </div>
+              <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Assign Role to Person</button></div>
+            </form>
+          </section>
+        </div>
+      <% } %>
+
       <section class="ws-panel">
         <div class="ws-panel-head">
           <div>
-            <h2>Workspace Directory</h2>
-            <p>Authorized roles: Super Admin &amp; HR.</p>
+            <h2>People Directory (<%= totalCount %>)</h2>
+            <p>Filter by role, department, designation, or account status. Open the side panel to manage roles or view full 360° profile history.</p>
           </div>
         </div>
+        <form method="get" action="<%= wsBasePath %>/admin/users" class="ws-filter-bar" style="margin-bottom:16px;">
+          <input type="text" name="q" value="<%= q %>" placeholder="Search name, username, email..." aria-label="Search people">
+          <select name="role" aria-label="Filter by role"><option value="">All Roles</option><% roles.forEach((r) => { %><option value="<%= r.slug %>" <%= roleFilter===r.slug?'selected':'' %>><%= r.name %></option><% }) %></select>
+          <select name="departmentId" aria-label="Filter by department"><option value="">All Departments</option><% departments.forEach((d) => { %><option value="<%= d.id %>" <%= departmentId===d.id?'selected':'' %>><%= d.name %></option><% }) %></select>
+          <select name="designation" aria-label="Filter by designation"><option value="">All Designations</option><% designations.forEach((ds) => { %><option value="<%= ds.name %>" <%= designationFilter===ds.name?'selected':'' %>><%= ds.name %></option><% }) %></select>
+          <select name="status" aria-label="Filter by status">
+            <option value="">All Account Statuses</option>
+            <option value="active" <%= statusFilter==='active'?'selected':'' %>>Active</option>
+            <option value="pending_activation" <%= statusFilter==='pending_activation'?'selected':'' %>>Pending Activation</option>
+            <option value="pending" <%= statusFilter==='pending'?'selected':'' %>>Pending Approval</option>
+            <option value="inactive" <%= statusFilter==='inactive'?'selected':'' %>>Inactive</option>
+            <option value="blocked" <%= statusFilter==='blocked'?'selected':'' %>>Blocked</option>
+          </select>
+          <select name="sort" aria-label="Sort order">
+            <option value="newest" <%= sort==='newest'?'selected':'' %>>Newest Account</option>
+            <option value="name_asc" <%= sort==='name_asc'?'selected':'' %>>Name A–Z</option>
+            <option value="status" <%= sort==='status'?'selected':'' %>>Status</option>
+          </select>
+          <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Apply Filters</button>
+          <a href="<%= wsBasePath %>/admin/users" class="ws-btn ws-btn-sm ws-btn-ghost">Reset</a>
+        </form>
+
         <div class="ws-table-wrap">
           <table class="ws-table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Username</th>
-                <th>Email</th>
-                <th>Roles</th>
-                <th>Status</th>
+                <th>Person &amp; ID</th>
+                <th>Department &amp; Designation</th>
+                <th>Joining &amp; Account Dates</th>
+                <th>Current Roles</th>
+                <th>Account Status</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              <% users.forEach((u) => { %>
+              <% if (!users.length) { %>
+                <tr><td colspan="6" class="ws-empty">No people match your current filters.</td></tr>
+              <% } %>
+              <% users.forEach((u) => {
+                const emp = u.employeeProfile;
+                const intern = u.internProfile;
+                const code = emp ? emp.employeeCode : (intern ? intern.internCode : `USR-${u.id}`);
+                const dept = emp?.department?.name || emp?.departmentName || intern?.department?.name || '—';
+                const desig = emp?.designation || (intern ? 'Intern' : '—');
+                const joining = emp?.joiningDate || intern?.joiningDate || null;
+                const statusLabel = u.status === 'blocked'
+                  ? 'Blocked'
+                  : (u.status === 'pending' || emp?.approvalStatus === 'pending_approval' || intern?.approvalStatus === 'pending_approval'
+                    ? 'Pending Approval'
+                    : (u.status === 'inactive' ? 'Inactive' : 'Active'));
+                const statusTone = statusLabel === 'Active'
+                  ? 'success'
+                  : (statusLabel === 'Blocked' ? 'danger' : (statusLabel === 'Inactive' ? 'neutral' : 'warn'));
+                const invInfo = (typeof invitationStatusMap !== 'undefined' && invitationStatusMap[u.id]) ? invitationStatusMap[u.id] : null;
+                const inviteLabel = invInfo
+                  ? invInfo.label
+                  : (u.mustChangePassword
+                    ? (u.lastLoginAt ? 'Password Reset Pending' : 'Awaiting First Login')
+                    : (u.lastLoginAt ? 'Activated' : 'Active'));
+                const inviteDetail = invInfo ? invInfo.detail : '';
+                const rolesJson = JSON.stringify((u.roles || []).map((r) => ({ slug: r.slug, name: r.name })));
+              %>
                 <tr>
-                  <td><strong><%= u.fullName %></strong></td>
-                  <td>@<%= u.username %></td>
-                  <td><%= u.email %></td>
-                  <td><%= u.roles.map((r) => r.name).join(', ') || '—' %></td>
-                  <td><span class="ws-badge is-<%= u.status === 'active' ? 'success' : (u.status === 'pending' ? 'warn' : 'danger') %>"><%= u.status %></span></td>
+                  <td>
+                    <% const uInitials = String(u.fullName || 'U').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join(''); %>
+                    <div class="ws-monitor-person">
+                      <span class="ws-avatar ws-avatar-sm"><%= uInitials %></span>
+                      <div>
+                        <a href="<%= wsBasePath %>/admin/users/<%= u.id %>"><strong><%= u.fullName %></strong></a>
+                        <div class="ws-meta-stack">
+                          <span><code><%= code %></code> · @<%= u.username %></span>
+                          <span><%= u.email %></span>
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <strong><%= dept %></strong>
+                    <div class="ws-meta-stack"><span><%= desig %></span></div>
+                  </td>
+                  <td>
+                    <div class="ws-meta-stack">
+                      <span><strong>Joining Date:</strong> <%= joining || 'Not set' %></span>
+                      <span><strong>Account Created:</strong> <%= formatIstTimestamp(u.createdAt) %></span>
+                      <span><strong>Invitation Sent:</strong> <%= u.invitationSentAt ? formatIstTimestamp(u.invitationSentAt) : 'Not sent' %></span>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="ws-chip-row">
+                      <% (u.roles || []).forEach((r) => { %><span class="ws-chip"><%= r.name %></span><% }) %>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="ws-badge is-<%= statusTone %>"><%= statusLabel %></span>
+                    <div class="ws-meta-stack" style="margin-top:4px;"><span title="<%= inviteDetail %>">Invite: <%= inviteLabel %></span></div>
+                  </td>
+                  <td>
+                    <div class="ws-inline-actions">
+                      <a href="<%= wsBasePath %>/admin/users/<%= u.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">Profile</a>
+                      <button type="button" class="ws-btn ws-btn-sm ws-btn-ghost ws-open-role-drawer"
+                        data-user-id="<%= u.id %>"
+                        data-user-name="<%= u.fullName %>"
+                        data-username="<%= u.username %>"
+                        data-email="<%= u.email %>"
+                        data-roles='<%= rolesJson %>'>Roles</button>
+                      <% if (isSuperAdmin && u.id !== wsUser.id) { %>
+                        <form method="post" action="<%= wsBasePath %>/admin/users/<%= u.id %>/toggle-status">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <button type="submit" class="ws-btn ws-btn-sm ws-btn-ghost"><%= u.status === 'active' ? 'Deactivate' : 'Activate' %></button>
+                        </form>
+                        <form method="post" action="<%= wsBasePath %>/admin/users/<%= u.id %>/resend-invite">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <button type="submit" class="ws-btn ws-btn-sm ws-btn-ghost">Resend Invite</button>
+                        </form>
+                      <% } %>
+                    </div>
+                  </td>
                 </tr>
               <% }) %>
             </tbody>
           </table>
         </div>
+
+        <% if (totalPages > 1) { %>
+          <div class="ws-pagination">
+            <% for (let p = 1; p <= totalPages; p += 1) { %>
+              <a href="<%= wsBasePath %>/admin/users?page=<%= p %>&q=<%= encodeURIComponent(q) %>&role=<%= encodeURIComponent(roleFilter) %>&status=<%= encodeURIComponent(statusFilter) %>&departmentId=<%= departmentId || '' %>&designation=<%= encodeURIComponent(designationFilter || '') %>&sort=<%= encodeURIComponent(sort) %>" class="ws-btn ws-btn-sm <%= p === page ? 'ws-btn-primary' : 'ws-btn-ghost' %>"><%= p %></a>
+            <% } %>
+          </div>
+        <% } %>
       </section>
     </div>
+  </div>
+</div>
+
+<!-- Side Drawer: Manage Person Roles -->
+<div class="ws-drawer-backdrop" id="roleManageDrawer" hidden data-base-path="<%= wsBasePath %>" data-csrf="<%= wsCsrfToken %>" data-can-manage="<%= isSuperAdmin ? '1' : '0' %>">
+  <div class="ws-drawer" role="dialog" aria-modal="true" aria-labelledby="rdUserName">
+    <div class="ws-modal-head">
+      <div>
+        <h3 id="rdUserName">Manage Roles</h3>
+        <small id="rdUserMeta" class="ws-help"></small>
+      </div>
+      <button type="button" class="ws-btn ws-btn-sm ws-btn-ghost" data-close-overlay>Close</button>
+    </div>
+    <div style="margin-bottom:18px;">
+      <label class="ws-eyebrow">Current Assigned Roles</label>
+      <div id="rdCurrentRoles" style="margin-top:8px;"></div>
+    </div>
+    <% if (isSuperAdmin) { %>
+      <form method="post" action="<%= wsBasePath %>/admin/users/assign-role" class="ws-form" style="margin-bottom:18px;">
+        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+        <input type="hidden" name="userId" id="rdAssignUserId" value="">
+        <div class="ws-field">
+          <label for="rdAddRole">Add Additional Role</label>
+          <select id="rdAddRole" name="roleSlug" required>
+            <option value="project_manager">Project Manager</option>
+            <option value="hr">HR</option>
+            <option value="team_lead">Team Lead</option>
+            <option value="mentor">Mentor</option>
+            <option value="employee">Employee</option>
+          </select>
+          <span class="ws-help">Preserves Joining Date and Account Status.</span>
+        </div>
+        <button type="submit" class="ws-btn ws-btn-primary">Add Role</button>
+      </form>
+    <% } %>
+    <a id="rdProfileLink" href="#" class="ws-btn ws-btn-secondary ws-btn-full">Open Full 360° Profile</a>
   </div>
 </div>
 <%- include('partials/footer') %>

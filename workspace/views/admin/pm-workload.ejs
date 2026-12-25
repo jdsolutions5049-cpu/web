@@ -1,0 +1,89 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'Project Manager Workload', breadcrumb: 'Projects / PM Workload & Accountability' }) %>
+    <div class="ws-content">
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div>
+            <h2>Project Manager Workload (<%= rows.length %>)</h2>
+            <p>Click any Project Manager to inspect their assigned projects, overdue work, milestones, deliverables, and recovery plans.</p>
+          </div>
+          <a href="<%= wsBasePath %>/admin/projects" class="ws-btn ws-btn-sm ws-btn-ghost">Back to Projects</a>
+        </div>
+        <% if (!rows.length) { %>
+          <div class="ws-empty-box">
+            <strong>No active Project Managers found.</strong>
+            <p>Assign the <code>project_manager</code> role in People &amp; Roles to track PM workload.</p>
+          </div>
+        <% } else { %>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead>
+                <tr>
+                  <th>Project Manager</th>
+                  <th>Active</th>
+                  <th>Planning</th>
+                  <th>At Risk</th>
+                  <th>Delayed</th>
+                  <th>Team Members</th>
+                  <th>Tasks (Done / Pending / Overdue)</th>
+                  <th>Next Deadline</th>
+                  <th>Upcoming Milestones</th>
+                  <th>Recovery Plan</th>
+                  <th>Last Activity</th>
+                  <th>Inspect</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% rows.forEach((r) => {
+                  const pmInit = String(r.pm.fullName || 'PM').split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join('');
+                  const taskDonePct = r.assignedTasks ? Math.round((r.completedTasks / r.assignedTasks) * 100) : 0;
+                %>
+                  <tr>
+                    <td>
+                      <div class="ws-monitor-person">
+                        <span class="ws-avatar ws-avatar-sm"><%= pmInit %></span>
+                        <div>
+                          <a href="<%= wsBasePath %>/admin/projects/workload/<%= r.pm.id %>"><strong><%= r.pm.fullName %></strong></a>
+                          <small>@<%= r.pm.username %></small>
+                        </div>
+                      </div>
+                    </td>
+                    <td><%= r.activeProjects %></td>
+                    <td><%= r.planningProjects %></td>
+                    <td><span class="ws-badge is-<%= r.atRiskProjects ? 'warn' : 'neutral' %>"><%= r.atRiskProjects %></span></td>
+                    <td><span class="ws-badge is-<%= r.delayedProjects ? 'danger' : 'neutral' %>"><%= r.delayedProjects %></span></td>
+                    <td><%= r.teamMemberCount %></td>
+                    <td><%= r.completedTasks %> / <%= r.pendingTasks %> / <strong><%= r.overdueTasks %></strong></td>
+                    <td><%= r.nextDeadline || '—' %></td>
+                    <td>
+                      <% if (r.upcomingMilestonesCount) { %>
+                        <strong><%= r.upcomingMilestonesCount %></strong>
+                        <% if (r.nextMilestone) { %><br><small class="ws-muted"><%= r.nextMilestone.title %> (<%= r.nextMilestone.dueDate %>)</small><% } %>
+                      <% } else { %>
+                        <span class="ws-muted">None scheduled</span>
+                      <% } %>
+                    </td>
+                    <td>
+                      <% if (r.recoveryPlansCount) { %>
+                        <span class="ws-badge is-warn"><%= r.recoveryPlansCount %> active</span>
+                        <% if (r.latestRecoveryPlan) { %><br><small class="ws-muted"><%= String(r.latestRecoveryPlan).slice(0, 70) %></small><% } %>
+                      <% } else { %>
+                        <span class="ws-muted">None</span>
+                      <% } %>
+                    </td>
+                    <td><small><%= r.lastActivity ? formatIstTimestamp(r.lastActivity) : '—' %></small></td>
+                    <td><a href="<%= wsBasePath %>/admin/projects/workload/<%= r.pm.id %>" class="ws-btn ws-btn-sm ws-btn-primary">View Details</a></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

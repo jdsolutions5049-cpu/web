@@ -7,18 +7,32 @@
     </div>
   </div>
 
+  <% const wsInitials = String(wsUser.fullName || 'JD').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join(''); %>
   <div class="ws-user-card">
+    <div class="ws-user-card-row">
+      <span class="ws-avatar ws-avatar-sm"><%= wsInitials %></span>
+      <div class="ws-user-card-meta">
+        <strong><%= wsUser.fullName %></strong>
+        <small>@<%= wsUser.username %></small>
+      </div>
+    </div>
     <span class="ws-role-pill"><%= wsUser.primaryRoleName %></span>
-    <strong><%= wsUser.fullName %></strong>
-    <small>@<%= wsUser.username %></small>
   </div>
 
   <nav class="ws-nav" aria-label="Workspace navigation">
-    <% wsNavItems.forEach((item) => { %>
-      <a href="<%= wsBasePath %><%= item.path %>" class="<%= wsCurrentPath === item.path ? 'is-active' : '' %>">
-        <i class="bi <%= item.icon %>" aria-hidden="true"></i>
-        <span><%= item.label %></span>
-      </a>
+    <% (typeof wsNavGroups !== 'undefined' ? wsNavGroups : [{ group: 'Navigation', items: wsNavItems }]).forEach((grp) => { %>
+      <div class="ws-nav-group">
+        <div class="ws-nav-group-label"><%= grp.group %></div>
+        <% grp.items.forEach((item) => { %>
+          <a href="<%= wsBasePath %><%= item.path %>" class="<%= wsCurrentPath === item.path ? 'is-active' : '' %>">
+            <i class="bi <%= item.icon %>" aria-hidden="true"></i>
+            <span><%= item.label %></span>
+            <% if (item.path === '/notifications' && typeof wsUnreadNotifications !== 'undefined' && wsUnreadNotifications > 0) { %>
+              <span class="ws-nav-count"><%= wsUnreadNotifications %></span>
+            <% } %>
+          </a>
+        <% }) %>
+      </div>
     <% }) %>
   </nav>
 

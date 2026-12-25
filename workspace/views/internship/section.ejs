@@ -1,0 +1,123 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: title, breadcrumb: `My Internship / ${title}` }) %>
+
+    <div class="ws-content">
+      <% if (section === 'details') { %>
+        <section class="ws-panel" id="internship-details">
+          <div class="ws-panel-head">
+            <div>
+              <h2>Internship Details</h2>
+              <p>Official internship record managed by HR at Jay Dynamic Solutions Pvt. Ltd.</p>
+            </div>
+            <span class="ws-badge is-info"><%= internProfile.completionStatus %></span>
+          </div>
+          <div class="ws-kv-grid">
+            <div><span>Intern ID</span><strong><%= internProfile.internCode %></strong></div>
+            <div><span>Domain</span><strong><%= internProfile.domain ? internProfile.domain.name : '—' %></strong></div>
+            <div><span>Batch</span><strong><%= internProfile.batch ? `${internProfile.batch.name} (${internProfile.batch.batchCode})` : '—' %></strong></div>
+            <div><span>Department</span><strong><%= internProfile.department ? internProfile.department.name : '—' %></strong></div>
+            <div><span>Position / Track</span><strong><%= internProfile.positionTitle || 'Intern' %></strong></div>
+            <div><span>Mode</span><strong><%= internProfile.mode || '—' %></strong></div>
+            <div><span>Joining Date</span><strong><%= internProfile.joiningDate || '—' %></strong></div>
+            <div><span>End Date</span><strong><%= internProfile.endDate || 'Open' %></strong></div>
+            <div><span>Duration</span><strong><%= internProfile.durationLabel || '—' %></strong></div>
+            <div><span>Learning Completed</span><strong><%= learningCompleted %> module(s)</strong></div>
+            <div><span>Approval Status</span><strong><%= internProfile.approvalStatus %></strong></div>
+            <div><span>Completion Status</span><strong><%= internProfile.completionStatus %></strong></div>
+          </div>
+        </section>
+
+        <section class="ws-panel" style="margin-top:18px;">
+          <div class="ws-panel-head">
+            <div>
+              <h2>Extension Records</h2>
+              <p>HR-approved internship duration extensions.</p>
+            </div>
+          </div>
+          <% if (typeof extensionEvents !== 'undefined' && extensionEvents.length) { %>
+            <div class="ws-table-wrap">
+              <table class="ws-table">
+                <thead><tr><th>Previous End Date</th><th>New End Date</th><th>Reason</th><th>Recorded On</th></tr></thead>
+                <tbody>
+                  <% extensionEvents.forEach((ev) => { %>
+                    <tr>
+                      <td><%= ev.previousEndDate || '—' %></td>
+                      <td><strong><%= ev.newEndDate || '—' %></strong></td>
+                      <td><%= ev.reason || '—' %></td>
+                      <td><%= new Date(ev.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) %></td>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+          <% } else { %>
+            <p class="ws-empty">No internship duration extensions recorded.</p>
+          <% } %>
+        </section>
+      <% } else if (section === 'timeline') { %>
+        <section class="ws-panel" id="internship-timeline">
+          <div class="ws-panel-head">
+            <div>
+              <h2>Internship Timeline</h2>
+              <p>Recorded lifecycle milestones, duration extensions, and mentor assignment updates for <code><%= internProfile.internCode %></code>.</p>
+            </div>
+            <span class="ws-badge is-info"><%= internProfile.joiningDate %> &rarr; <%= internProfile.endDate || 'Open' %></span>
+          </div>
+          <% if (internTimeline && internTimeline.length) { %>
+            <div class="ws-intern-timeline">
+              <% internTimeline.forEach((ev) => { %>
+                <div class="ws-intern-timeline-item">
+                  <span class="ws-intern-timeline-dot"></span>
+                  <div>
+                    <strong><%= ev.eventType.replace(/_/g, ' ') %></strong>
+                    <small><%= new Date(ev.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) %></small>
+                    <% if (ev.previousMentor || ev.newMentor) { %>
+                      <p><small><%= ev.previousMentor ? `From: ${ev.previousMentor.fullName}` : '' %><%= ev.previousMentor && ev.newMentor ? ' → ' : '' %><%= ev.newMentor ? `To: ${ev.newMentor.fullName}` : '' %></small></p>
+                    <% } %>
+                    <% if (ev.reason) { %><p><%= ev.reason %></p><% } %>
+                  </div>
+                </div>
+              <% }) %>
+            </div>
+          <% } else { %>
+            <p class="ws-empty">Internship joined on <strong><%= internProfile.joiningDate %></strong>. No lifecycle changes recorded yet.</p>
+          <% } %>
+        </section>
+      <% } else if (section === 'mentor') { %>
+        <section class="ws-panel" id="my-mentor">
+          <div class="ws-panel-head">
+            <div>
+              <h2>Primary Mentor Details</h2>
+              <p>Coordinate with your assigned mentor via Email or WhatsApp.</p>
+            </div>
+          </div>
+          <% if (internProfile.mentor) { const mp = internProfile.mentor.employeeProfile; %>
+            <div class="ws-kv-grid">
+              <div><span>Mentor Name</span><strong><%= internProfile.mentor.fullName %></strong></div>
+              <div><span>Mentor Type</span><strong>Internal Employee Mentor</strong></div>
+              <div><span>Position / Designation</span><strong><%= mp ? (mp.positionTitle || mp.designation) : 'Mentor' %></strong></div>
+              <div><span>Department</span><strong><%= mp && mp.department ? mp.department.name : '—' %></strong></div>
+              <div><span>Official Email</span><strong><%= internProfile.mentor.email %></strong></div>
+              <div><span>Contact / WhatsApp</span><strong><%= internProfile.mentor.phone || '—' %></strong></div>
+            </div>
+          <% } else if (internProfile.mentorType === 'external' && internProfile.externalMentorName) { %>
+            <div class="ws-kv-grid">
+              <div><span>Mentor Name</span><strong><%= internProfile.externalMentorName %></strong></div>
+              <div><span>Mentor Type</span><strong>External / Manually Added Mentor</strong></div>
+              <div><span>Position / Designation</span><strong><%= internProfile.externalMentorDesignation || '—' %></strong></div>
+              <div><span>Department / Organization</span><strong><%= internProfile.externalMentorDepartment || '—' %></strong></div>
+              <div><span>Official Email</span><strong><%= internProfile.externalMentorEmail || '—' %></strong></div>
+              <div><span>Contact / WhatsApp</span><strong><%= internProfile.externalMentorPhone || '—' %></strong></div>
+            </div>
+          <% } else { %>
+            <p class="ws-empty">Primary Mentor not assigned yet. Contact HR if you need assistance.</p>
+          <% } %>
+        </section>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

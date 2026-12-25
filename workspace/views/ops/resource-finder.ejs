@@ -1,0 +1,37 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div><span class="ws-eyebrow">Planning (Advisory Only)</span><h1>Resource Finder</h1></div>
+    </header>
+    <div class="ws-content">
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Search by Skill &amp; Workload</h2><p>Advisory view for Project Managers. Never auto-reassigns staff.</p></div>
+        <form method="get" action="<%= wsBasePath %>/ops/resource-finder" class="ws-inline-form" style="margin-bottom:14px;">
+          <input type="text" name="q" value="<%= q %>" placeholder="Skill name...">
+          <select name="proficiency"><option value="">All Levels</option><option <%= proficiency==='Beginner'?'selected':'' %>>Beginner</option><option <%= proficiency==='Intermediate'?'selected':'' %>>Intermediate</option><option <%= proficiency==='Advanced'?'selected':'' %>>Advanced</option><option <%= proficiency==='Expert'?'selected':'' %>>Expert</option></select>
+          <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Search</button>
+        </form>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Person</th><th>Skill</th><th>Proficiency</th><th>Verification</th><th>Open Tasks</th></tr></thead>
+            <tbody>
+              <% results.forEach((r) => { %>
+                <tr>
+                  <td><strong><%= r.user.fullName %></strong> <small>@<%= r.user.username %></small></td>
+                  <td><%= r.skill.skillName %></td>
+                  <td><%= r.skill.proficiency %> (<%= r.skill.experienceMonths %>m)</td>
+                  <td><span class="ws-chip"><%= r.skill.verificationStatus %></span></td>
+                  <td><%= r.openTaskCount %> open task(s)</td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

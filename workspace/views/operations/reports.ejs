@@ -1,0 +1,94 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Daily Stand-Up</span>
+        <h1>Daily &amp; Weekly Reports</h1>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <h2>Submit Daily Stand-Up (<%= today %>)</h2>
+          <p>Share yesterday's progress, today's plan, and any blockers.</p>
+        </div>
+        <form method="post" action="<%= wsBasePath %>/work/reports" class="ws-form-grid">
+          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+          <label class="ws-field"><span>Report Date</span><input type="date" name="reportDate" value="<%= today %>" required></label>
+          <label class="ws-field">
+            <span>Project</span>
+            <select name="projectId">
+              <option value="">General / Multiple</option>
+              <% projects.forEach((p) => { %><option value="<%= p.id %>"><%= p.projectCode %> — <%= p.name %></option><% }) %>
+            </select>
+          </label>
+          <label class="ws-field"><span>Hours Spent</span><input type="number" step="0.5" min="0" max="24" name="hoursSpent" placeholder="e.g. 6.5"></label>
+          <label class="ws-field" style="grid-column: 1 / -1;"><span>1. What did you complete yesterday? *</span><textarea name="completedYesterday" rows="2" required></textarea></label>
+          <label class="ws-field" style="grid-column: 1 / -1;"><span>2. What will you work on today? *</span><textarea name="workingToday" rows="2" required></textarea></label>
+          <label class="ws-field" style="grid-column: 1 / -1;"><span>3. Are there any blockers?</span><textarea name="blockers" rows="2" placeholder="None, or describe blockers"></textarea></label>
+          <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Submit Stand-Up</button></div>
+        </form>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>My Recent Reports</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Date</th><th>Project</th><th>Yesterday</th><th>Today</th><th>Blockers</th><th>Feedback</th></tr></thead>
+            <tbody>
+              <% if (!myReports.length) { %><tr><td colspan="6" class="ws-empty">No daily reports submitted yet.</td></tr><% } %>
+              <% myReports.forEach((r) => { %>
+                <tr>
+                  <td><code><%= r.reportDate %></code></td>
+                  <td><%= r.project ? r.project.name : 'General' %></td>
+                  <td><%= r.completedYesterday %></td>
+                  <td><%= r.workingToday %></td>
+                  <td><%= r.blockers || 'None' %></td>
+                  <td><%= r.reviewerComment || '—' %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <% if (canReviewReports) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Team Stand-Up Feed &amp; Feedback</h2></div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Date</th><th>Member</th><th>Progress &amp; Plan</th><th>Blockers</th><th>Mentor / Lead Feedback</th></tr></thead>
+              <tbody>
+                <% if (!teamReports.length) { %><tr><td colspan="5" class="ws-empty">No team reports yet.</td></tr><% } %>
+                <% teamReports.forEach((r) => { %>
+                  <tr>
+                    <td><code><%= r.reportDate %></code></td>
+                    <td><strong><%= r.user ? r.user.fullName : '—' %></strong><br><small><%= r.hoursSpent ? `${r.hoursSpent} hrs` : '' %></small></td>
+                    <td><strong>Yesterday:</strong> <%= r.completedYesterday %><br><strong>Today:</strong> <%= r.workingToday %></td>
+                    <td><%= r.blockers || 'None' %></td>
+                    <td>
+                      <% if (r.reviewerComment) { %><div style="margin-bottom:6px;"><%= r.reviewerComment %></div><% } %>
+                      <form method="post" action="<%= wsBasePath %>/work/reports/<%= r.id %>/review" class="ws-inline-form">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <input type="text" name="reviewerComment" required placeholder="Add feedback...">
+                        <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Save</button>
+                      </form>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

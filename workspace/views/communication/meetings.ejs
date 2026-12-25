@@ -1,0 +1,143 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'Meetings & Minutes', breadcrumb: 'Collaboration / Meetings & Minutes' }) %>
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-stat-grid" aria-label="Meetings Overview">
+        <article class="ws-stat-card"><span>Upcoming</span><strong><%= kpis.upcoming %></strong></article>
+        <article class="ws-stat-card"><span>Today</span><strong><%= kpis.today %></strong></article>
+        <article class="ws-stat-card"><span>Past</span><strong><%= kpis.past %></strong></article>
+        <article class="ws-stat-card"><span>Awaiting Your RSVP</span><strong><%= kpis.awaitingRsvp %></strong></article>
+        <article class="ws-stat-card"><span>Awaiting Minutes</span><strong><%= kpis.awaitingMinutes %></strong></article>
+        <article class="ws-stat-card"><span>Pending / Overdue Actions</span><strong><%= kpis.pendingActionItems %> / <%= kpis.overdueActionItems %></strong></article>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head">
+          <div>
+            <h2>Meetings Dashboard (<%= meetings.length %>)</h2>
+            <p>Schedule → Invite → RSVP → Conduct → Minutes → Decisions → Action Items → Follow-up.</p>
+          </div>
+          <div class="ws-inline-actions">
+            <a href="<%= wsBasePath %>/meetings?view=list" class="ws-btn ws-btn-sm <%= viewMode === 'list' ? 'ws-btn-primary' : 'ws-btn-ghost' %>">List View</a>
+            <a href="<%= wsBasePath %>/meetings?view=calendar" class="ws-btn ws-btn-sm <%= viewMode === 'calendar' ? 'ws-btn-primary' : 'ws-btn-ghost' %>">Calendar View</a>
+            <% if (canCreate) { %>
+              <button type="button" class="ws-btn ws-btn-sm ws-btn-primary" id="openScheduleMeetingBtn"><i class="bi bi-plus-lg"></i> Schedule Meeting</button>
+            <% } %>
+          </div>
+        </div>
+
+        <% if (!meetings.length) { %>
+          <div class="ws-empty-box">
+            <strong>No meetings scheduled yet.</strong>
+            <p>Schedule a meeting to invite participants, track RSVPs, record versioned minutes, and assign action items.</p>
+          </div>
+        <% } else if (viewMode === 'calendar') { %>
+          <div class="ws-grid-3">
+            <% meetings.forEach((m) => { %>
+              <article class="ws-panel" style="padding:16px;">
+                <span class="ws-badge is-info"><%= m.meetingType || 'Team Meeting' %></span>
+                <h3 style="margin:8px 0 4px; font-size:16px;"><a href="<%= wsBasePath %>/meetings/<%= m.id %>"><%= m.title %></a></h3>
+                <p class="ws-help"><%= formatIstTimestamp(m.scheduledStart) %> · <%= m.timezone || 'Asia/Kolkata' %></p>
+                <p class="ws-help"><%= m.locationType || 'Meeting' %>: <%= m.locationOrLink || '—' %></p>
+                <div class="ws-inline-actions" style="margin-top:8px;">
+                  <span class="ws-chip"><%= m.status %></span>
+                  <a href="<%= wsBasePath %>/meetings/<%= m.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">Open Workspace</a>
+                </div>
+              </article>
+            <% }) %>
+          </div>
+        <% } else { %>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Title &amp; Type</th><th>Scope</th><th>Schedule (IST)</th><th>Location</th><th>Organizer</th><th>Participants</th><th>Status</th><th>Open</th></tr></thead>
+              <tbody>
+                <% meetings.forEach((m) => { %>
+                  <tr>
+                    <td><a href="<%= wsBasePath %>/meetings/<%= m.id %>"><strong><%= m.title %></strong></a><br><small><%= m.meetingType || 'Team Meeting' %></small></td>
+                    <td><code><%= m.scopeType %></code><% if (m.project) { %><br><small><%= m.project.projectCode %></small><% } %></td>
+                    <td><small><%= formatIstTimestamp(m.scheduledStart) %></small></td>
+                    <td><small><%= m.locationType || '—' %><% if (m.locationOrLink) { %> · <%= m.locationOrLink %><% } %></small></td>
+                    <td><%= m.organizer ? m.organizer.fullName : '—' %></td>
+                    <td><%= m.participants ? m.participants.length : 0 %></td>
+                    <td><span class="ws-chip"><%= m.status %></span></td>
+                    <td><a href="<%= wsBasePath %>/meetings/<%= m.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">Workspace</a></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </section>
+    </div>
+  </div>
+</div>
+
+<% if (canCreate) { %>
+  <div class="ws-modal-backdrop" id="scheduleMeetingModal" hidden>
+    <div class="ws-modal" style="width:min(780px, 100%);" role="dialog" aria-modal="true" aria-labelledby="smModalTitle">
+      <div class="ws-modal-head">
+        <h3 id="smModalTitle">Schedule Meeting</h3>
+        <button type="button" class="ws-btn ws-btn-sm ws-btn-ghost" data-close-overlay>Cancel</button>
+      </div>
+      <form method="post" action="<%= wsBasePath %>/meetings" class="ws-form">
+        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+
+        <h4 class="ws-eyebrow">1. Basic Details</h4>
+        <div class="ws-form-grid">
+          <div class="ws-field"><label for="smTitle">Meeting Title *</label><input id="smTitle" type="text" name="title" required placeholder="Weekly Sprint Sync"></div>
+          <div class="ws-field"><label for="smType">Meeting Type</label><select id="smType" name="meetingType"><% meetingTypes.forEach((mt) => { %><option value="<%= mt %>"><%= mt %></option><% }) %></select></div>
+          <div class="ws-field" style="grid-column:1 / -1;"><label for="smPurpose">Purpose</label><input id="smPurpose" type="text" name="purpose" placeholder="Key goal or outcome expected"></div>
+        </div>
+
+        <h4 class="ws-eyebrow">2. Scope, Schedule &amp; Location</h4>
+        <div class="ws-form-grid">
+          <div class="ws-field"><label for="smScope">Scope</label>
+            <select id="smScope" name="scopeType">
+              <% if (isSuperAdmin) { %><option value="company">Company</option><% } %>
+              <option value="department">Department</option>
+              <option value="project">Project</option>
+              <option value="team">Team</option>
+              <option value="mentor_intern">Mentor–Intern</option>
+              <option value="hr_admin">HR / Administrative</option>
+              <option value="individual" selected>Selected Individuals</option>
+            </select>
+          </div>
+          <div class="ws-field"><label for="smProj">Project (optional)</label><select id="smProj" name="projectId"><option value="">—</option><% projects.forEach((p) => { %><option value="<%= p.id %>"><%= p.projectCode %> - <%= p.name %></option><% }) %></select></div>
+          <div class="ws-field"><label for="smTeam">Team (optional)</label><select id="smTeam" name="teamId"><option value="">—</option><% teams.forEach((t) => { %><option value="<%= t.id %>"><%= t.name %></option><% }) %></select></div>
+          <div class="ws-field"><label for="smStart">Start Date &amp; Time *</label><input id="smStart" type="datetime-local" name="scheduledStart" required></div>
+          <div class="ws-field"><label for="smEnd">End Date &amp; Time *</label><input id="smEnd" type="datetime-local" name="scheduledEnd" required></div>
+          <div class="ws-field"><label for="smTz">Time Zone</label><input id="smTz" type="text" name="timezone" value="Asia/Kolkata"></div>
+          <div class="ws-field"><label for="smLocType">Location Type</label><select id="smLocType" name="locationType"><% locationTypes.forEach((lt) => { %><option value="<%= lt %>"><%= lt %></option><% }) %></select></div>
+          <div class="ws-field"><label for="smLoc">Room / Meeting Link</label><input id="smLoc" type="text" name="locationOrLink" placeholder="Conference Room / Meet URL"></div>
+        </div>
+
+        <h4 class="ws-eyebrow">3. Participants <span class="ws-badge is-info" id="meetParticipantCount">0 selected</span></h4>
+        <div class="ws-field">
+          <input type="search" id="meetParticipantSearch" placeholder="Search participants by name or username..." style="margin-bottom:6px;">
+          <div id="meetParticipantChips" class="ws-chip-row" style="margin-bottom:6px;"></div>
+          <div id="meetParticipantList" class="ws-user-picker">
+            <% users.forEach((u) => { %>
+              <label class="ws-user-option">
+                <input type="checkbox" name="participantIds" value="<%= u.id %>" data-label="<%= u.fullName %>">
+                <span><strong><%= u.fullName %></strong> <small>@<%= u.username %></small></span>
+              </label>
+            <% }) %>
+          </div>
+        </div>
+
+        <div class="ws-field" style="margin-top:8px;"><label for="smAgenda">Agenda</label><textarea id="smAgenda" name="agenda" rows="2" placeholder="Planned agenda topics..."></textarea></div>
+        <div class="ws-inline-actions" style="margin-top:10px;">
+          <button type="submit" class="ws-btn ws-btn-primary">Send Invitations &amp; Schedule</button>
+          <button type="submit" name="status" value="Draft" class="ws-btn ws-btn-secondary">Save as Draft</button>
+          <button type="button" class="ws-btn ws-btn-ghost" data-close-overlay>Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+<% } %>
+<%- include('../partials/footer') %>

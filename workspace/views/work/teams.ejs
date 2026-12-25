@@ -1,0 +1,84 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Collaboration</span>
+        <h1>Teams</h1>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% if (canManageTeams) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head">
+            <h2>Create Team</h2>
+            <p>Assign Project Manager, Team Lead, Mentor, and Department.</p>
+          </div>
+          <form method="post" action="<%= wsBasePath %>/work/teams" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field"><span>Team Name *</span><input type="text" name="name" required placeholder="e.g. Web Platform Squad"></label>
+            <label class="ws-field">
+              <span>Department</span>
+              <select name="departmentId">
+                <option value="">Select department</option>
+                <% departments.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Project Manager</span>
+              <select name="projectManagerId">
+                <option value="">Unassigned</option>
+                <% managers.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Team Lead</span>
+              <select name="teamLeadId">
+                <option value="">Unassigned</option>
+                <% leads.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field">
+              <span>Mentor</span>
+              <select name="mentorId">
+                <option value="">Unassigned</option>
+                <% mentors.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field"><span>Capacity</span><input type="number" name="capacity" min="1" max="200" value="10"></label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Create Team</button></div>
+          </form>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Active Teams</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Code</th><th>Team</th><th>Department</th><th>Lead / Mentor</th><th>Members</th><th>Open</th></tr></thead>
+            <tbody>
+              <% if (!teams.length) { %><tr><td colspan="6" class="ws-empty">No teams created yet.</td></tr><% } %>
+              <% teams.forEach((t) => { %>
+                <tr>
+                  <td><code><%= t.teamCode %></code></td>
+                  <td><strong><%= t.name %></strong></td>
+                  <td><%= t.department ? t.department.name : '—' %></td>
+                  <td><%= t.teamLead ? t.teamLead.fullName : '—' %><br><small><%= t.mentor ? `Mentor: ${t.mentor.fullName}` : '' %></small></td>
+                  <td><%= t.teamMemberships.length %> / <%= t.capacity %></td>
+                  <td><a href="<%= wsBasePath %>/work/teams/<%= t.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">Manage</a></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

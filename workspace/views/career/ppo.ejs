@@ -1,0 +1,85 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Career Conversion</span>
+        <h1>PPO &amp; Career Management</h1>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% if (canRecommend) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head">
+            <h2>Recommend Intern for PPO</h2>
+            <p>PPO is a performance-based company decision subject to technical and HR interviews.</p>
+          </div>
+          <form method="post" action="<%= wsBasePath %>/career/ppo/recommend" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field">
+              <span>Intern *</span>
+              <select name="internId" required>
+                <option value="">Select intern</option>
+                <% interns.forEach((i) => { %><option value="<%= i.id %>"><%= i.internCode %> — <%= i.user ? i.user.fullName : '' %></option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field" style="grid-column: 1 / -1;"><span>Eligibility &amp; Performance Notes</span><textarea name="eligibilityNotes" rows="2"></textarea></label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Submit PPO Recommendation</button></div>
+          </form>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>PPO Pipeline &amp; Decisions</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Intern</th><th>Recommended By</th><th>Interviews</th><th>Decision</th><% if (canDecide) { %><th>Update Decision</th><% } %></tr></thead>
+            <tbody>
+              <% if (!records.length) { %><tr><td colspan="<%= canDecide ? 5 : 4 %>" class="ws-empty">No PPO records yet.</td></tr><% } %>
+              <% records.forEach((r) => { %>
+                <tr>
+                  <td><strong><%= r.user ? r.user.fullName : '—' %></strong><br><small><%= r.intern ? r.intern.internCode : '' %></small></td>
+                  <td><%= r.recommender ? r.recommender.fullName : '—' %></td>
+                  <td>Tech: <%= r.technicalInterviewStatus %><br>HR: <%= r.hrInterviewStatus %></td>
+                  <td>
+                    <span class="ws-badge is-<%= r.decision === 'Offered' || r.decision === 'Accepted' ? 'success' : (r.decision === 'Not Offered' || r.decision === 'Declined' ? 'danger' : 'info') %>"><%= r.decision %></span>
+                    <% if (r.offeredDesignation) { %><br><small><%= r.offeredDesignation %></small><% } %>
+                  </td>
+                  <% if (canDecide) { %>
+                    <td>
+                      <form method="post" action="<%= wsBasePath %>/career/ppo/<%= r.id %>/decide" class="ws-inline-form">
+                        <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                        <select name="technicalInterviewStatus">
+                          <option value="Pending" <%= r.technicalInterviewStatus === 'Pending' ? 'selected' : '' %>>Tech: Pending</option>
+                          <option value="Cleared" <%= r.technicalInterviewStatus === 'Cleared' ? 'selected' : '' %>>Tech: Cleared</option>
+                          <option value="Not Cleared" <%= r.technicalInterviewStatus === 'Not Cleared' ? 'selected' : '' %>>Tech: Not Cleared</option>
+                        </select>
+                        <select name="hrInterviewStatus">
+                          <option value="Pending" <%= r.hrInterviewStatus === 'Pending' ? 'selected' : '' %>>HR: Pending</option>
+                          <option value="Cleared" <%= r.hrInterviewStatus === 'Cleared' ? 'selected' : '' %>>HR: Cleared</option>
+                          <option value="Not Cleared" <%= r.hrInterviewStatus === 'Not Cleared' ? 'selected' : '' %>>HR: Not Cleared</option>
+                        </select>
+                        <select name="decision">
+                          <% decisions.forEach((d) => { %><option value="<%= d %>" <%= r.decision === d ? 'selected' : '' %>><%= d %></option><% }) %>
+                        </select>
+                        <input type="text" name="offeredDesignation" value="<%= r.offeredDesignation || '' %>" placeholder="Role if offered" style="width:130px;">
+                        <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Save</button>
+                      </form>
+                    </td>
+                  <% } %>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

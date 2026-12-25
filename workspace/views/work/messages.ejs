@@ -1,0 +1,266 @@
+<%- include('../partials/header') %>
+<%
+  const initialsFor = (person) => String(person?.fullName || 'JD').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('');
+  const channelConversations = conversations.filter((item) => item.conv.conversationType !== 'direct_message');
+  const directConversations = conversations.filter((item) => item.conv.conversationType === 'direct_message');
+  const currentUserId = Number(wsUser.id);
+  const conversationLabel = (conversation) => {
+    if (conversation.conversationType === 'project_chat') return 'Project Chat';
+    if (conversation.conversationType === 'team_chat') return conversation.team ? conversation.team.name : conversation.title;
+    return conversation.title;
+  };
+  const conversationTypeLabel = (conversation) => {
+    if (conversation.conversationType === 'project_chat') return 'Project-wide channel';
+    if (conversation.conversationType === 'team_chat') return 'Authorized team channel';
+    return 'Private direct message';
+  };
+%>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'Project Messages', breadcrumb: 'Communication / Project & Team Messaging' }) %>
+
+    <main class="ws-content" aria-label="Project messaging workspace">
+      <% if (notice) { %><div class="ws-alert ws-alert-success" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><%= error %></div><% } %>
+
+      <% if (!myProjects.length) { %>
+        <section class="ws-panel"><div class="ws-empty-box">You are not assigned to any active projects yet.</div></section>
+      <% } else { %>
+        <section class="ws-hero-band ws-messaging-hero">
+          <div>
+            <span class="ws-messaging-eyebrow"><i class="bi bi-shield-check" aria-hidden="true"></i> Authorized project communication</span>
+            <h2><%= selectedProject ? `${selectedProject.projectCode} — ${selectedProject.name}` : 'Select a Project' %></h2>
+            <p>Project chat, authorized team channels, and private direct messages in one focused workspace.</p>
+          </div>
+          <form method="get" action="<%= wsBasePath %>/work/messages" class="ws-inline-form ws-messaging-project-switch">
+            <label class="ws-sr-only" for="messagingProjectSelect">Select project</label>
+            <select id="messagingProjectSelect" name="projectId" aria-label="Select Project">
+              <% myProjects.forEach((project) => { %>
+                <option value="<%= project.id %>" <%= selectedProject && selectedProject.id === project.id ? 'selected' : '' %>><%= project.projectCode %> — <%= project.name %></option>
+              <% }) %>
+            </select>
+            <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Open project</button>
+          </form>
+        </section>
+
+        <% if (selectedProject) { %>
+          <div class="ws-messages-shell ws-messaging-shell" data-messaging-shell>
+            <!-- Navigation: only conversations already authorized by the server are rendered. -->
+            <aside class="ws-panel ws-messaging-nav-panel" aria-label="Channels and direct messages">
+              <div class="ws-messaging-nav-head">
+                <div>
+                  <span class="ws-messaging-panel-kicker">Conversations</span>
+                  <h2>Messages</h2>
+                </div>
+                <button type="button" class="ws-messaging-icon-button" data-dm-launch aria-label="Start a new direct message" title="New direct message">
+                  <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                </button>
+              </div>
+
+              <div class="ws-messaging-nav-scroll">
+                <section class="ws-messaging-list-section" aria-labelledby="channelsHeading">
+                  <div class="ws-messaging-section-label" id="channelsHeading"><span>Channels</span><span><%= channelConversations.length %></span></div>
+                  <% if (channelConversations.length) { %>
+                    <div class="ws-messaging-conversation-list">
+                      <% channelConversations.forEach((item) => { const conversation = item.conv; const isSelected = activeConversation && activeConversation.id === conversation.id; %>
+                        <a href="<%= wsBasePath %>/work/messages?projectId=<%= selectedProject.id %>&convId=<%= conversation.id %>" class="ws-messaging-channel-row <%= isSelected ? 'is-active' : '' %>" aria-current="<%= isSelected ? 'page' : 'false' %>">
+                          <span class="ws-messaging-conversation-icon"><i class="bi <%= conversation.conversationType === 'project_chat' ? 'bi-chat-square-text' : 'bi-people' %>" aria-hidden="true"></i></span>
+                          <span class="ws-messaging-row-copy">
+                            <strong><%= conversationLabel(conversation) %></strong>
+                            <small><%= conversationTypeLabel(conversation) %></small>
+                          </span>
+                          <% if (item.unreadCount > 0) { %><span class="ws-messaging-unread" aria-label="<%= item.unreadCount %> unread messages"><%= item.unreadCount %></span><% } %>
+                        </a>
+                      <% }) %>
+                    </div>
+                  <% } else { %>
+                    <p class="ws-messaging-inline-empty">No authorized channels are available in this project.</p>
+                  <% } %>
+                </section>
+
+                <section class="ws-messaging-list-section" aria-labelledby="directMessagesHeading">
+                  <div class="ws-messaging-section-label" id="directMessagesHeading"><span>Direct messages</span><span><%= directConversations.length %></span></div>
+                  <label class="ws-messaging-member-search">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <span class="ws-sr-only">Filter direct messages</span>
+                    <input type="search" placeholder="Filter authorized members" data-member-filter autocomplete="off">
+                  </label>
+                  <% if (directConversations.length) { %>
+                    <div class="ws-messaging-conversation-list" data-direct-message-list>
+                      <% directConversations.forEach((item) => { const conversation = item.conv; const person = item.directPeer; const isSelected = activeConversation && activeConversation.id === conversation.id; const searchText = `${person?.fullName || conversation.title} ${person?.username || ''} ${person?.contextualRole || ''}`.toLowerCase(); %>
+                        <a href="<%= wsBasePath %>/work/messages?projectId=<%= selectedProject.id %>&convId=<%= conversation.id %>" class="ws-messaging-dm-row <%= isSelected ? 'is-active' : '' %>" data-member-row data-member-search="<%= searchText %>" aria-current="<%= isSelected ? 'page' : 'false' %>">
+                          <span class="ws-avatar ws-avatar-sm"><%= initialsFor(person) %></span>
+                          <span class="ws-messaging-row-copy">
+                            <strong><%= person?.fullName || conversation.title %></strong>
+                            <small><%= person?.contextualRole || 'Authorized member' %></small>
+                            <% if (item.latestMsg) { %><em><%= item.latestMsg.body %></em><% } else { %><em>No messages yet</em><% } %>
+                          </span>
+                          <span class="ws-messaging-row-meta">
+                            <% if (item.latestMsg) { %><time datetime="<%= item.latestMsg.createdAt.toISOString() %>"><%= formatIstTimestamp(item.latestMsg.createdAt) %></time><% } %>
+                            <% if (item.unreadCount > 0) { %><b class="ws-messaging-unread" aria-label="<%= item.unreadCount %> unread messages"><%= item.unreadCount %></b><% } %>
+                          </span>
+                        </a>
+                      <% }) %>
+                    </div>
+                    <p class="ws-messaging-inline-empty" data-member-no-results hidden>No authorized direct messages match that search.</p>
+                  <% } else { %>
+                    <p class="ws-messaging-inline-empty">No direct messages yet. Start one with an authorized member below.</p>
+                  <% } %>
+                </section>
+
+                <details class="ws-messaging-new-dm" data-dm-composer>
+                  <summary><i class="bi bi-plus-circle" aria-hidden="true"></i> New direct message</summary>
+                  <form method="post" action="<%= wsBasePath %>/work/messages/dm" class="ws-form">
+                    <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                    <input type="hidden" name="projectId" value="<%= selectedProject.id %>">
+                    <label class="ws-field"><span>Authorized member</span>
+                      <select name="peerUserId" required>
+                        <option value="">Choose a member…</option>
+                        <% peers.forEach((person) => { %><option value="<%= person.id %>"><%= person.fullName %> — <%= person.contextualRole %></option><% }) %>
+                      </select>
+                    </label>
+                    <% if (peers.length) { %><button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Open direct message</button><% } else { %><p class="ws-messaging-inline-empty">There are no additional members you are authorized to message.</p><% } %>
+                  </form>
+                </details>
+              </div>
+            </aside>
+
+            <!-- Conversation workspace -->
+            <section class="ws-panel ws-messaging-thread-panel" aria-live="polite">
+              <% if (activeConversation) { %>
+                <% const activeIsDirect = activeConversation.conversationType === 'direct_message'; const activeDirectItem = directConversations.find((item) => item.conv.id === activeConversation.id); const activePeer = activeDirectItem?.directPeer; const activeContext = activeConversation.conversationType === 'team_chat' ? `Team: ${activeConversation.team?.name || activeConversation.title}` : (activeIsDirect ? 'Private, authorized direct message' : 'Project-wide, authorized channel'); %>
+                <header class="ws-messaging-thread-head">
+                  <div class="ws-messaging-thread-title">
+                    <% if (activeIsDirect) { %><span class="ws-avatar ws-avatar-md"><%= initialsFor(activePeer) %></span><% } else { %><span class="ws-messaging-thread-icon"><i class="bi <%= activeConversation.conversationType === 'project_chat' ? 'bi-chat-square-text' : 'bi-people' %>" aria-hidden="true"></i></span><% } %>
+                    <div>
+                      <h2><%= activeIsDirect && activePeer ? activePeer.fullName : conversationLabel(activeConversation) %></h2>
+                      <p><%= activeContext %> · <%= selectedProject.projectCode %></p>
+                    </div>
+                  </div>
+                  <form method="get" action="<%= wsBasePath %>/work/messages" class="ws-messaging-message-search" role="search">
+                    <input type="hidden" name="projectId" value="<%= selectedProject.id %>">
+                    <input type="hidden" name="convId" value="<%= activeConversation.id %>">
+                    <label class="ws-sr-only" for="messageSearch">Search messages in this conversation</label>
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input id="messageSearch" type="search" name="q" value="<%= searchQuery %>" placeholder="Search messages">
+                    <button type="submit" class="ws-sr-only">Search</button>
+                  </form>
+                </header>
+
+                <div class="ws-messaging-message-history" aria-label="Message history">
+                  <% messages.forEach((message) => { const isOwn = Number(message.senderUserId) === currentUserId; %>
+                    <article class="ws-messaging-message <%= isOwn ? 'is-own' : '' %>">
+                      <% if (!isOwn) { %><span class="ws-avatar ws-avatar-sm ws-messaging-message-avatar"><%= initialsFor(message.sender) %></span><% } %>
+                      <div class="ws-messaging-message-body">
+                        <div class="ws-messaging-message-meta">
+                          <strong><%= isOwn ? 'You' : (message.sender ? message.sender.fullName : 'Authorized member') %></strong>
+                          <time datetime="<%= message.createdAt.toISOString() %>"><%= formatIstTimestamp(message.createdAt) %></time>
+                        </div>
+                        <div class="ws-messaging-bubble"><%= message.body %></div>
+                        <% if (message.attachmentDoc) { %>
+                          <a href="<%= wsBasePath %>/projects/official-docs/<%= message.attachmentDoc.id %>/download" class="ws-messaging-attachment" title="Download authorized project document">
+                            <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                            <span><strong><%= message.attachmentDoc.title %></strong><small>Authorized document · version <%= message.attachmentDoc.versionNumber %></small></span>
+                            <i class="bi bi-download" aria-hidden="true"></i>
+                          </a>
+                        <% } %>
+                      </div>
+                    </article>
+                  <% }) %>
+                  <% if (!messages.length) { %>
+                    <div class="ws-messaging-thread-empty">
+                      <span><i class="bi <%= searchQuery ? 'bi-search' : 'bi-chat-left-text' %>" aria-hidden="true"></i></span>
+                      <h3><%= searchQuery ? 'No messages match this search.' : 'No messages yet. Start the conversation.' %></h3>
+                      <p><%= searchQuery ? 'Try a different word or clear the message search.' : 'Use the composer below to send the first message to this authorized audience.' %></p>
+                    </div>
+                  <% } %>
+                </div>
+
+                <form method="post" action="<%= wsBasePath %>/work/messages/<%= activeConversation.id %>/send" class="ws-messaging-composer" data-message-composer novalidate>
+                  <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                  <label class="ws-sr-only" for="messageBody">Message</label>
+                  <textarea id="messageBody" name="body" rows="3" required maxlength="4000" placeholder="Write a message… Use @username to mention an authorized teammate."></textarea>
+                  <div class="ws-messaging-composer-error" data-composer-error hidden role="alert">Write a message before sending.</div>
+                  <div class="ws-messaging-composer-actions">
+                    <label class="ws-messaging-attachment-select">
+                      <i class="bi bi-paperclip" aria-hidden="true"></i>
+                      <span class="ws-sr-only">Attach an authorized project document</span>
+                      <select name="attachmentDocId" aria-label="Attach an authorized project document">
+                        <option value="">Attach authorized document (optional)</option>
+                        <% attachableDocs.forEach((document) => { %><option value="<%= document.id %>"><%= document.title %> · v<%= document.versionNumber %> · <%= document.fileType %></option><% }) %>
+                      </select>
+                    </label>
+                    <span class="ws-messaging-composer-hint"><i class="bi bi-shield-lock" aria-hidden="true"></i> Only authorized documents are listed.</span>
+                    <button type="submit" class="ws-btn ws-btn-primary"><i class="bi bi-send" aria-hidden="true"></i> Send</button>
+                  </div>
+                </form>
+              <% } else { %>
+                <div class="ws-messaging-select-empty">
+                  <span><i class="bi bi-chat-square-dots" aria-hidden="true"></i></span>
+                  <h2>Select a channel or direct message to start communicating.</h2>
+                  <p>Choose Project Chat, an authorized Team Channel, or an existing private DM from the left. Use <strong>New direct message</strong> to contact an authorized member.</p>
+                </div>
+              <% } %>
+            </section>
+
+            <!-- Scoped project context -->
+            <aside class="ws-panel ws-messaging-context-panel" data-messaging-context aria-label="Project and team information">
+              <div class="ws-messaging-context-head">
+                <div>
+                  <span class="ws-messaging-panel-kicker">Project context</span>
+                  <h2>Details</h2>
+                </div>
+                <button type="button" class="ws-messaging-icon-button" data-context-toggle aria-expanded="true" aria-controls="messagingContextContent" title="Collapse project information">
+                  <i class="bi bi-layout-sidebar-inset-reverse" aria-hidden="true"></i><span class="ws-sr-only">Collapse project information</span>
+                </button>
+              </div>
+              <div class="ws-messaging-context-content" id="messagingContextContent">
+                <section class="ws-messaging-project-card">
+                  <span class="ws-messaging-project-code"><%= selectedProject.projectCode %></span>
+                  <h3><%= selectedProject.name %></h3>
+                  <p><i class="bi bi-person-workspace" aria-hidden="true"></i> Project Manager: <strong><%= projectManager ? projectManager.fullName : 'Not assigned' %></strong></p>
+                </section>
+
+                <section class="ws-messaging-role-context">
+                  <span>Current project role</span>
+                  <strong><%= currentProjectRole %></strong>
+                  <small>Global account role: <%= wsUser.primaryRoleName %></small>
+                </section>
+
+                <% if (selectedProject.objective || selectedProject.description) { %>
+                  <section class="ws-messaging-context-summary">
+                    <h3>Project focus</h3>
+                    <p><%= selectedProject.objective || selectedProject.description %></p>
+                  </section>
+                <% } %>
+
+                <section class="ws-messaging-team-context">
+                  <h3>Authorized team<%= visibleProjectTeams.length === 1 ? '' : 's' %></h3>
+                  <% if (visibleProjectTeams.length) { %>
+                    <% visibleProjectTeams.forEach((team) => { %>
+                      <article class="ws-messaging-team-card">
+                        <div><strong><%= team.name %></strong><small><%= team.teamCode %></small></div>
+                        <p><span>Team Lead</span> <%= team.teamLead ? team.teamLead.fullName : 'Unassigned' %></p>
+                        <% if ((team.teamMemberships || []).length) { %>
+                          <div class="ws-messaging-member-stack" aria-label="Authorized members in <%= team.name %>">
+                            <% team.teamMemberships.forEach((membership) => { if (membership.user) { %>
+                              <span title="<%= membership.user.fullName %>"><span class="ws-avatar ws-avatar-xs"><%= initialsFor(membership.user) %></span><span><%= membership.user.fullName %></span></span>
+                            <% } }) %>
+                          </div>
+                        <% } else { %><small class="ws-muted">No additional active team members.</small><% } %>
+                      </article>
+                    <% }) %>
+                  <% } else { %>
+                    <p class="ws-messaging-inline-empty">No team information is available in your current authorized scope.</p>
+                  <% } %>
+                </section>
+              </div>
+            </aside>
+          </div>
+        <% } %>
+      <% } %>
+    </main>
+  </div>
+</div>
+<%- include('../partials/footer') %>

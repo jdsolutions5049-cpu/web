@@ -1,0 +1,54 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div><span class="ws-eyebrow">Equipment</span><h1>Asset Management</h1></div>
+    </header>
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% if (isAdminOrHr) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Register / Issue Asset</h2></div>
+          <form method="post" action="<%= wsBasePath %>/ops/assets" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <div><label>Asset Tag *</label><input type="text" name="assetTag" required placeholder="JDS-LAP-001"></div>
+            <div><label>Equipment *</label><input type="text" name="equipmentName" required placeholder="Dell Latitude 5430"></div>
+            <div><label>Category</label><input type="text" name="category" value="Laptop"></div>
+            <div><label>Assign To</label><select name="assignedUserId"><option value="">Unassigned</option><% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %></option><% }) %></select></div>
+            <div><button type="submit" class="ws-btn ws-btn-primary">Save Asset</button></div>
+          </form>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Tag</th><th>Equipment</th><th>Assignee</th><th>Status</th><% if (isAdminOrHr) { %><th>Action</th><% } %></tr></thead>
+            <tbody>
+              <% assets.forEach((a) => { %>
+                <tr>
+                  <td><code><%= a.assetTag %></code></td>
+                  <td><%= a.equipmentName %> (<%= a.category %>)</td>
+                  <td><%= a.assignee ? a.assignee.fullName : '—' %></td>
+                  <td><span class="ws-chip"><%= a.status %></span></td>
+                  <% if (isAdminOrHr) { %>
+                    <td>
+                      <% if (a.status === 'Assigned') { %>
+                        <form method="post" action="<%= wsBasePath %>/ops/assets/<%= a.id %>/return"><input type="hidden" name="_csrf" value="<%= wsCsrfToken %>"><button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Mark Returned</button></form>
+                      <% } %>
+                    </td>
+                  <% } %>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

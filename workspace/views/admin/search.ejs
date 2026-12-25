@@ -1,0 +1,48 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: 'Global User & ID Search', breadcrumb: 'Governance / Global Search' }) %>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Search by Intern ID, Employee ID, Name, Email, or Username</h2></div>
+        <form method="get" action="<%= wsBasePath %>/admin/search" class="ws-filter-bar">
+          <input type="text" name="q" value="<%= q %>" required placeholder="e.g. JDS-INT-2026-0001, JDS-EMP-2026-0001, name, email" style="flex:1;min-width:260px;">
+          <button type="submit" class="ws-btn ws-btn-primary">Search</button>
+        </form>
+      </section>
+
+      <% if (q) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Results (<%= results.length %>)</h2></div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>ID Code</th><th>User</th><th>Roles</th><th>Status</th><th>Profile</th></tr></thead>
+              <tbody>
+                <% if (!results.length) { %><tr><td colspan="5" class="ws-empty">No matching accounts found.</td></tr><% } %>
+                <% results.forEach((u) => { %>
+                  <tr>
+                    <td>
+                      <% if (u.internProfile) { %><code><%= u.internProfile.internCode %></code><% } %>
+                      <% if (u.employeeProfile) { %><code><%= u.employeeProfile.employeeCode %></code><% } %>
+                      <% if (!u.internProfile && !u.employeeProfile) { %>—<% } %>
+                    </td>
+                    <td><strong><%= u.fullName %></strong><br><small>@<%= u.username %> • <%= u.email %></small></td>
+                    <td><%= u.roles.map(r => r.name).join(', ') %></td>
+                    <td><span class="ws-badge is-<%= u.status === 'active' ? 'success' : (u.status === 'pending' ? 'warn' : 'danger') %>"><%= u.status %></span></td>
+                    <td><a href="<%= wsBasePath %>/admin/users/<%= u.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">360° View</a></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% } %>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

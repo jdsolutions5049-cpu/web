@@ -1,0 +1,152 @@
+<%- include('partials/header') %>
+<div class="ws-layout">
+  <%- include('partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('partials/topbar', { pageTitle: 'Account Settings', breadcrumb: 'My Account / Settings' }) %>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <!-- A. Account Security (Change Password) -->
+      <section class="ws-panel" aria-label="Account Security">
+        <div class="ws-panel-head">
+          <div>
+            <h2>Account Security &mdash; Change Password</h2>
+            <p>Minimum 12 characters with uppercase, lowercase, and numeric characters.</p>
+          </div>
+          <span class="ws-badge is-<%= fullUser && fullUser.status === 'active' ? 'success' : 'warn' %>">Account <%= fullUser ? fullUser.status : 'active' %></span>
+        </div>
+        <form method="post" action="<%= wsBasePath %>/profile/change-password" class="ws-form-grid">
+          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+          <input type="hidden" name="returnTo" value="/settings">
+          <label class="ws-field" style="grid-column:1 / -1;">
+            <span>Current Password *</span>
+            <input type="password" name="currentPassword" required autocomplete="current-password">
+          </label>
+          <label class="ws-field">
+            <span>New Password *</span>
+            <input type="password" name="newPassword" required minlength="12" autocomplete="new-password">
+          </label>
+          <label class="ws-field">
+            <span>Confirm New Password *</span>
+            <input type="password" name="confirmPassword" required minlength="12" autocomplete="new-password">
+          </label>
+          <div class="ws-form-actions">
+            <button type="submit" class="ws-btn ws-btn-primary">Update Password</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- C. Notification Preferences -->
+      <section class="ws-panel" aria-label="Notification Preferences">
+        <div class="ws-panel-head">
+          <div>
+            <h2>Notification Preferences</h2>
+            <p>Configure optional email digest cadence. Mandatory Task &amp; Security alerts remain permanently active.</p>
+          </div>
+        </div>
+        <form method="post" action="<%= wsBasePath %>/profile/preferences" class="ws-form-grid">
+          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+          <input type="hidden" name="returnTo" value="/settings">
+          <label class="ws-field">
+            <span>Optional Notification Email Cadence</span>
+            <select name="emailDigest">
+              <option value="immediate" <%= preferences?.emailDigest === 'immediate' ? 'selected' : '' %>>Immediate</option>
+              <option value="daily" <%= preferences?.emailDigest === 'daily' ? 'selected' : '' %>>Daily Summary</option>
+            </select>
+          </label>
+          <label class="ws-field">
+            <span>Default Workspace Landing Page</span>
+            <select name="defaultLanding">
+              <option value="/dashboard" <%= preferences?.defaultLanding === '/dashboard' ? 'selected' : '' %>>My Day</option>
+              <option value="/work/tasks" <%= preferences?.defaultLanding === '/work/tasks' ? 'selected' : '' %>>My Tasks</option>
+              <option value="/projects" <%= preferences?.defaultLanding === '/projects' ? 'selected' : '' %>>My Projects</option>
+              <option value="/meetings" <%= preferences?.defaultLanding === '/meetings' ? 'selected' : '' %>>Meetings &amp; Updates</option>
+            </select>
+          </label>
+          <div class="ws-form-actions">
+            <button type="submit" class="ws-btn ws-btn-secondary">Save Preferences</button>
+          </div>
+        </form>
+
+        <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--ws-border, #d8e8ee);">
+          <strong style="display:block;font-size:13px;margin-bottom:8px;color:#023047;">Mandatory Transactional Notifications (Always Enabled)</strong>
+          <div class="ws-kv-grid">
+            <% [
+              'Task Assigned',
+              'Task Reassigned',
+              'Revision Required',
+              'Task Resubmitted',
+              'Task Approved',
+              'Task Blocked',
+              'Deadline & Overdue Alerts',
+              'Security & Password Alerts',
+            ].forEach((lbl) => { %>
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#023047;">
+                <input type="checkbox" checked disabled>
+                <span><%= lbl %></span>
+              </label>
+            <% }) %>
+          </div>
+        </div>
+      </section>
+
+      <!-- D. Security Information -->
+      <div class="ws-grid-2">
+        <section class="ws-panel" aria-label="Active Sessions">
+          <div class="ws-panel-head">
+            <div>
+              <h2>Active Sessions (<%= activeSessions.length %>)</h2>
+              <p>Last Login: <strong><%= fullUser && fullUser.lastLoginAt ? formatIstTimestamp(fullUser.lastLoginAt) : 'Current session' %></strong></p>
+            </div>
+            <form method="post" action="<%= wsBasePath %>/profile/revoke-other-sessions">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <input type="hidden" name="returnTo" value="/settings">
+              <button type="submit" class="ws-btn ws-btn-sm ws-btn-danger">Revoke Other Sessions</button>
+            </form>
+          </div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Session</th><th>Expires (IST)</th></tr></thead>
+              <tbody>
+                <% if (!activeSessions.length) { %><tr><td colspan="2" class="ws-empty">Current session active.</td></tr><% } %>
+                <% activeSessions.forEach((s) => { %>
+                  <tr>
+                    <td><code><%= String(s.sid_hash).slice(0, 12) %>...</code> <%= s.sid_hash === currentSessionId ? '(Current)' : '' %></td>
+                    <td><small><%= formatIstTimestamp(s.expires_at) %></small></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="ws-panel" aria-label="Recent Sign-In History">
+          <div class="ws-panel-head">
+            <div>
+              <h2>Recent Sign-In History</h2>
+              <p>Recorded authentication events for your account.</p>
+            </div>
+          </div>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Status</th><th>IP Address</th><th>Timestamp (IST)</th></tr></thead>
+              <tbody>
+                <% if (!loginHistory.length) { %><tr><td colspan="3" class="ws-empty">No recent login history recorded.</td></tr><% } %>
+                <% loginHistory.forEach((lh) => { %>
+                  <tr>
+                    <td><span class="ws-badge is-<%= lh.success ? 'success' : 'danger' %>"><%= lh.success ? 'Success' : 'Failed' %></span></td>
+                    <td><small><%= lh.ipAddress || '—' %></small></td>
+                    <td><small><%= formatIstTimestamp(lh.createdAt) %></small></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+<%- include('partials/footer') %>

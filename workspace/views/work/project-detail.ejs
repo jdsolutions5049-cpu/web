@@ -1,0 +1,584 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <%- include('../partials/topbar', { pageTitle: project.name, breadcrumb: `Projects / ${project.projectCode}` }) %>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <%
+        const validTasks = (projectTasks || []).filter((t) => t.status !== 'Cancelled' && !(t.status === 'Backlog' && !t.assigneeUserId));
+        const doneTasks = validTasks.filter((t) => ['Approved', 'Completed'].includes(t.status)).length;
+        const ts = typeof trackingSummary !== 'undefined' && trackingSummary
+          ? trackingSummary
+          : { totalTasks: validTasks.length, completedTasks: doneTasks, percent: project.progressPercent || 0, inProgressTasks: 0, underReviewTasks: 0, blockedTasks: 0, overdueTasks: 0, label: validTasks.length ? `${Math.round((doneTasks / validTasks.length) * 100)}%` : 'Not Started' };
+        const taskProgressText = ts.totalTasks ? `${ts.percent}% (${ts.completedTasks}/${ts.totalTasks})` : 'Not Started (0/0)';
+        const formatUserOption = (u) => {
+          const code = u.employeeProfile && u.employeeProfile.employeeCode ? u.employeeProfile.employeeCode : null;
+          const dept = u.employeeProfile && u.employeeProfile.department ? u.employeeProfile.department.name : null;
+          const desig = u.employeeProfile && u.employeeProfile.designation ? u.employeeProfile.designation : null;
+          const meta = [code, dept, desig].filter(Boolean).join(' • ');
+          return meta ? `${u.fullName} (${meta})` : `${u.fullName} (@${u.username})`;
+        };
+      %>
+
+      <section class="ws-hero-band">
+        <div>
+          <div class="ws-chip-row" style="margin-bottom:6px;">
+            <code><%= project.projectCode %></code>
+            <span class="ws-badge is-neutral"><%= project.status %></span>
+            <span class="ws-badge is-info"><%= project.category %></span>
+            <% if (typeof contextualRoleLabel !== 'undefined' && contextualRoleLabel) { %><span class="ws-badge is-warn" data-contextual-role><%= contextualRoleLabel %></span><% } %>
+          </div>
+          <h2><%= project.name %></h2>
+          <p><%= project.description || 'Project delivery workspace for teams, tasks, documents, deliverables, and governance.' %></p>
+        </div>
+        <div class="ws-chip-row">
+          <a href="<%= wsBasePath %>/work/messages?projectId=<%= project.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">Project Messages</a>
+          <a href="<%= wsBasePath %>/projects" class="ws-btn ws-btn-sm ws-btn-ghost">All Projects</a>
+        </div>
+      </section>
+
+      <section class="ws-kpi-asymmetric" aria-label="Project Summary">
+        <article class="ws-stat-card"><span>Lifecycle Status</span><strong><%= project.status %></strong><small class="ws-stat-sub">Deadline: <%= project.targetDate || 'TBD' %></small></article>
+        <article class="ws-stat-card"><span>Task Completion</span><strong style="font-size:20px;"><%= taskProgressText %></strong><small class="ws-stat-sub">Calculated from real project tasks</small></article>
+        <article class="ws-stat-card"><span>Project Teams</span><strong><%= (projectTeams || []).length %></strong><small class="ws-stat-sub"><%= (project.projectMemberships || []).length %> active member(s)</small></article>
+        <article class="ws-stat-card"><span>Milestones</span><strong><%= project.milestones.length %></strong><small class="ws-stat-sub"><%= (deliverables || []).length %> deliverable(s)</small></article>
+        <article class="ws-stat-card"><span>Open RAID Items</span><strong><%= (raidItems || []).filter((r) => !['Resolved', 'Closed'].includes(r.status)).length %></strong><small class="ws-stat-sub"><%= (raidItems || []).length %> total logged</small></article>
+      </section>
+
+      <section class="ws-panel">
+        <div class="ws-tabs" role="tablist">
+          <button type="button" class="ws-tab-btn is-active" data-tab-group="pmProj" data-tab-target="pmOverview">Overview</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="pmProj" data-tab-target="pmTeams">Teams &amp; Leads (<%= (projectTeams || []).length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="pmProj" data-tab-target="pmTasks">Tasks (<%= validTasks.length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="pmProj" data-tab-target="pmMilestones">Milestones (<%= project.milestones.length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="pmProj" data-tab-target="pmDocs">Official Docs (<%= (officialDocs || []).length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="pmProj" data-tab-target="pmDeliverables">Deliverables (<%= (deliverables || []).length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="pmProj" data-tab-target="pmRaid">RAID &amp; Scope (<%= (raidItems || []).length + (scopeRequests || []).length %>)</button>
+          <button type="button" class="ws-tab-btn" data-tab-group="pmProj" data-tab-target="pmComments">Notes (<%= (project.comments || []).length %>)</button>
+        </div>
+
+        <!-- 1. Overview -->
+        <div id="pmOverview" data-tab-panel-group="pmProj">
+          <div class="ws-kv-grid" style="margin-bottom:16px;">
+            <div><span>Lifecycle Status (Auto)</span><strong><%= project.status %></strong></div>
+            <div><span>Calculated Progress</span><strong><%= ts.totalTasks ? `${ts.percent}% (${ts.completedTasks}/${ts.totalTasks} eligible tasks)` : 'Not Started (0/0)' %></strong></div>
+            <div><span>Project Health</span><strong><%= typeof projectHealth !== 'undefined' ? projectHealth : 'On Track' %></strong></div>
+            <div><span>In Progress / Under Review</span><strong><%= ts.inProgressTasks %> / <%= ts.underReviewTasks %></strong></div>
+            <div><span>Blocked / Overdue</span><strong><%= ts.blockedTasks %> / <%= ts.overdueTasks %></strong></div>
+            <div><span>Last Updated</span><strong><%= project.updatedAt ? new Date(project.updatedAt).toLocaleString() : '—' %></strong></div>
+            <div><span>Approved Scope</span><strong><%= project.projectScope %></strong></div>
+            <div><span>Project Manager</span><strong><%= project.projectManager ? project.projectManager.fullName : 'Not documented' %></strong></div>
+            <div><span>Tech Stack</span><strong><%= project.techStack || 'Not documented' %></strong></div>
+            <div><span>Repository URL</span><strong><% if (project.githubUrl) { %><a href="<%= project.githubUrl %>" target="_blank" rel="noopener noreferrer"><%= project.githubUrl %></a><% } else { %>Not documented<% } %></strong></div>
+            <div><span>Start / Target Date</span><strong><%= project.startDate || 'Not documented' %> → <%= project.targetDate || 'Not documented' %></strong></div>
+            <div><span>Department / Budget</span><strong><%= project.department ? project.department.name : 'Not documented' %> / <%= project.budgetAmount !== null && project.budgetAmount !== undefined ? project.budgetAmount : 'Not documented' %></strong></div>
+            <div><span>Project Teams &amp; Leads</span><strong><%= (projectTeams || []).map((t) => `${t.name} (Lead: ${t.teamLead ? t.teamLead.fullName : 'Unassigned'})`).join(' · ') || 'No teams created yet' %></strong></div>
+            <div><span>Milestones</span><strong><%= project.milestones.length ? `${project.milestones.length} milestone(s)` : 'Not documented' %></strong></div>
+            <% if (canSeeClientSensitive && project.client) { %>
+              <div><span>Client Organization</span><strong><%= project.client.companyName %></strong></div>
+              <div><span>Client Contact</span><strong><%= project.client.contactName || '—' %></strong></div>
+            <% } %>
+          </div>
+
+          <div class="ws-grid-2" style="margin-bottom:16px;">
+            <div class="ws-analytics-card">
+              <h3 style="margin:0 0 6px;font-size:14px;">Project Brief &amp; Business Objective</h3>
+              <p style="margin:0 0 8px;font-size:13px;"><strong>Brief:</strong> <%= project.description || 'Not documented' %></p>
+              <p style="margin:0 0 8px;font-size:13px;"><strong>Business Objective:</strong> <%= project.objective || 'Not documented' %></p>
+              <p style="margin:0;font-size:13px;"><strong>Scope &amp; Exclusions:</strong> <%= project.scopeExclusions || 'Not documented' %></p>
+            </div>
+            <div class="ws-analytics-card">
+              <h3 style="margin:0 0 6px;font-size:14px;">Requirements, Deliverables &amp; Acceptance Criteria</h3>
+              <p style="margin:0 0 8px;font-size:13px;"><strong>Functional Requirements:</strong> <%= project.functionalRequirements || 'Not documented' %></p>
+              <p style="margin:0 0 8px;font-size:13px;"><strong>Non-Functional Requirements:</strong> <%= project.nonFunctionalRequirements || 'Not documented' %></p>
+              <p style="margin:0 0 8px;font-size:13px;"><strong>Expected Deliverables:</strong> <%= project.expectedDeliverables || 'Not documented' %></p>
+              <p style="margin:0;font-size:13px;"><strong>Acceptance Criteria:</strong> <%= project.acceptanceCriteria || 'Not documented' %></p>
+            </div>
+          </div>
+
+          <% if (canManageProject) { %>
+            <details style="margin-bottom:14px;">
+              <summary style="cursor:pointer;font-size:13px;font-weight:600;">Edit Project Brief, Requirements &amp; Acceptance Criteria</summary>
+              <form method="post" action="<%= wsBasePath %>/projects/<%= project.id %>/brief" class="ws-form-grid" style="margin-top:10px;padding:12px;border:1px solid var(--ws-line);border-radius:10px;">
+                <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                <label class="ws-field" style="grid-column:1 / -1;"><span>Project Brief *</span><textarea name="description" rows="2"><%= project.description || '' %></textarea></label>
+                <label class="ws-field"><span>Business Objective</span><input type="text" name="objective" value="<%= project.objective || '' %>"></label>
+                <label class="ws-field"><span>Scope &amp; Exclusions</span><input type="text" name="scopeExclusions" value="<%= project.scopeExclusions || '' %>"></label>
+                <label class="ws-field"><span>Functional Requirements</span><textarea name="functionalRequirements" rows="2"><%= project.functionalRequirements || '' %></textarea></label>
+                <label class="ws-field"><span>Non-Functional Requirements</span><textarea name="nonFunctionalRequirements" rows="2"><%= project.nonFunctionalRequirements || '' %></textarea></label>
+                <label class="ws-field"><span>Expected Deliverables</span><textarea name="expectedDeliverables" rows="2"><%= project.expectedDeliverables || '' %></textarea></label>
+                <label class="ws-field"><span>Acceptance Criteria</span><textarea name="acceptanceCriteria" rows="2"><%= project.acceptanceCriteria || '' %></textarea></label>
+                <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Save Project Brief</button></div>
+              </form>
+            </details>
+          <% } %>
+          <% if (canManageProject && project.status !== 'Closed') { %>
+            <div class="ws-inline-actions" style="flex-wrap:wrap;gap:8px;align-items:center;">
+              <small class="ws-muted">Status &amp; progress update automatically from task execution. Explicit lifecycle overrides:</small>
+              <% if (project.status !== 'On Hold') { %>
+                <form method="post" action="<%= wsBasePath %>/projects/<%= project.id %>/progress" style="display:inline;">
+                  <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                  <input type="hidden" name="actionType" value="hold">
+                  <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Place On Hold</button>
+                </form>
+              <% } else { %>
+                <form method="post" action="<%= wsBasePath %>/projects/<%= project.id %>/progress" style="display:inline;">
+                  <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                  <input type="hidden" name="actionType" value="resume">
+                  <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Resume Project</button>
+                </form>
+              <% } %>
+              <form method="post" action="<%= wsBasePath %>/projects/<%= project.id %>/progress" style="display:inline;" onsubmit="return confirm('Close/cancel this project? Task updates will not reactivate a closed project.');">
+                <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                <input type="hidden" name="actionType" value="close">
+                <button type="submit" class="ws-btn ws-btn-sm ws-btn-danger">Close Project</button>
+              </form>
+            </div>
+          <% } %>
+        </div>
+
+        <!-- 2. Teams & Primary Team Lead Appointment -->
+        <div id="pmTeams" data-tab-panel-group="pmProj" hidden>
+          <% if (canManageProject) { %>
+            <div class="ws-grid-2" style="margin-bottom:18px;">
+              <form method="post" action="<%= wsBasePath %>/projects/<%= project.id %>/teams" class="ws-form-grid">
+                <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                <div class="ws-field"><label>Create Project Team *</label><input type="text" name="name" required placeholder="e.g. Development Team, QA Team, Data Team"></div>
+                <div class="ws-field"><label>Primary Team Lead</label>
+                  <select name="teamLeadId" data-searchable="true" data-search-placeholder="Search active Employee...">
+                    <option value="">Appoint later (Draft)</option>
+                    <% (eligibleTeamLeads || []).forEach((u) => { %><option value="<%= u.id %>"><%= formatUserOption(u) %></option><% }) %>
+                  </select>
+                </div>
+                <div class="ws-field"><label>Team Purpose</label><input type="text" name="description" placeholder="Scope & deliverables handled by this team"></div>
+                <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Create Team &amp; Appoint Lead</button></div>
+              </form>
+
+              <form method="post" action="<%= wsBasePath %>/projects/<%= project.id %>/members" class="ws-form-grid">
+                <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                <div class="ws-field"><label>Filter Staff Type</label>
+                  <select id="pmMemberTypeFilter">
+                    <option value="all">Employees &amp; Interns</option>
+                    <option value="employee">Employees Only</option>
+                    <option value="intern">Interns Only</option>
+                  </select>
+                </div>
+                <div class="ws-field"><label>Search Name / Position / Skill</label>
+                  <input type="text" id="pmMemberSearch" placeholder="e.g. Full Stack, Node.js">
+                </div>
+                <div class="ws-field"><label>Add Project Member *</label>
+                  <select name="userId" required>
+                    <option value="">Select active employee/intern...</option>
+                    <% (eligibleProjectMembers || []).forEach((u) => { const sType = u.getDataValue ? u.getDataValue('staffType') : ''; const sameDept = u.getDataValue ? u.getDataValue('isSameDepartment') : true; const pos = u.getDataValue ? u.getDataValue('staffPositionTitle') : ''; const sk = u.getDataValue ? u.getDataValue('skillsText') : ''; %>
+                      <option value="<%= u.id %>" data-type="<%= sType %>" data-same-dept="<%= sameDept ? '1' : '0' %>" data-search="<%= `${u.fullName} ${pos} ${sk}`.toLowerCase() %>"><%= formatUserOption(u) %><%= !sameDept ? ' [Cross-Dept]' : '' %></option>
+                    <% }) %>
+                  </select>
+                </div>
+                <div class="ws-field"><label>Project Role</label>
+                  <select name="roleInProject">
+                    <option value="Contributor">Contributor</option>
+                    <option value="Developer">Developer</option>
+                    <option value="QA Engineer">QA Engineer</option>
+                    <option value="UI/UX Designer">UI/UX Designer</option>
+                    <option value="Business Analyst">Business Analyst</option>
+                    <option value="Team Lead">Team Lead</option>
+                    <option value="Reviewer">Reviewer</option>
+                  </select>
+                </div>
+                <label class="ws-field" style="display:flex;align-items:center;gap:6px;">
+                  <input type="checkbox" name="crossDepartmentOverride" id="pmCrossDeptToggle" style="width:auto;">
+                  <span>Include / Authorize Cross-Department Selection</span>
+                </label>
+                <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Add to Project</button></div>
+              </form>
+              <script>
+                (function () {
+                  const typeEl = document.getElementById('pmMemberTypeFilter');
+                  const searchEl = document.getElementById('pmMemberSearch');
+                  const crossEl = document.getElementById('pmCrossDeptToggle');
+                  const selEl = document.querySelector('form[action$="/members"] select[name="userId"]');
+                  if (!selEl) return;
+                  const applyFilter = () => {
+                    const t = typeEl ? typeEl.value : 'all';
+                    const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+                    const allowCross = crossEl ? crossEl.checked : false;
+                    Array.from(selEl.options).forEach((opt, idx) => {
+                      if (idx === 0) return;
+                      const matchType = t === 'all' || opt.dataset.type === t;
+                      const matchDept = allowCross || opt.dataset.sameDept === '1';
+                      const matchSearch = !q || (opt.dataset.search || '').includes(q);
+                      opt.hidden = !(matchType && matchDept && matchSearch);
+                    });
+                  };
+                  if (typeEl) typeEl.addEventListener('change', applyFilter);
+                  if (searchEl) searchEl.addEventListener('input', applyFilter);
+                  if (crossEl) crossEl.addEventListener('change', applyFilter);
+                  applyFilter();
+                })();
+              </script>
+            </div>
+          <% } %>
+
+          <div class="ws-grid-2">
+            <div>
+              <h3 style="margin:0 0 10px;font-size:14px;">Project Teams &amp; Primary Team Leads</h3>
+              <% if (projectTeams && projectTeams.length) { %>
+                <% projectTeams.forEach((t) => { %>
+                  <div class="ws-analytics-card" style="margin-bottom:12px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                      <div><code><%= t.teamCode %></code> <strong><%= t.name %></strong></div>
+                      <span class="ws-badge <%= t.teamLead ? 'is-info' : 'is-warn' %>"><%= t.teamLead ? `Active Lead: ${t.teamLead.fullName}` : 'Draft / Awaiting Lead' %></span>
+                    </div>
+                    <% if (t.appointedAt && t.teamLead) { %><p class="ws-muted" style="margin:0 0 6px;font-size:11.5px;">Appointed: <%= new Date(t.appointedAt).toLocaleDateString() %></p><% } %>
+                    <% if (t.description) { %><p class="ws-muted" style="margin:0 0 8px;font-size:12px;"><%= t.description %></p><% } %>
+                    <p style="margin:0 0 8px;font-size:12.5px;"><strong>Members (<%= (t.teamMemberships || []).length %>):</strong> <%= (t.teamMemberships || []).map((m) => m.user ? m.user.fullName : '').filter(Boolean).join(', ') || 'None yet' %></p>
+                    <% if (canManageProject) { %>
+                      <div class="ws-grid-2" style="gap:8px;">
+                        <form method="post" action="<%= wsBasePath %>/projects/<%= project.id %>/teams/<%= t.id %>/team-lead" class="ws-inline-form">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <select name="teamLeadId" required data-searchable="true" data-search-placeholder="Search Employee Lead...">
+                            <option value=""><%= t.teamLead ? 'Change / Replace Lead...' : 'Assign Team Lead...' %></option>
+                            <% (eligibleTeamLeads || []).forEach((u) => { %><option value="<%= u.id %>"><%= formatUserOption(u) %></option><% }) %>
+                          </select>
+                          <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary"><%= t.teamLead ? 'Replace Lead' : 'Assign Lead' %></button>
+                        </form>
+                        <form method="post" action="<%= wsBasePath %>/projects/<%= project.id %>/teams/<%= t.id %>/members" class="ws-inline-form">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <select name="userId" required>
+                            <option value="">Add member to team...</option>
+                            <% (eligibleTeamMembers || []).forEach((u) => { %><option value="<%= u.id %>"><%= formatUserOption(u) %></option><% }) %>
+                          </select>
+                          <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Add</button>
+                        </form>
+                      </div>
+                      <% if (t.teamLead) { %>
+                        <form method="post" action="<%= wsBasePath %>/projects/<%= project.id %>/teams/<%= t.id %>/team-lead/remove" style="margin-top:8px;" onsubmit="return confirm('Remove Team Lead appointment for <%= t.teamLead.fullName %> on <%= t.name %> (<%= project.projectCode %>)? Their employee/intern account, team membership, and personal records will remain intact.');">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <button type="submit" class="ws-btn ws-btn-sm ws-btn-danger">Remove Team Lead</button>
+                        </form>
+                      <% } %>
+                    <% } %>
+                  </div>
+                <% }) %>
+              <% } else { %><p class="ws-empty">No project teams created yet.</p><% } %>
+            </div>
+
+            <div>
+              <h3 style="margin:0 0 10px;font-size:14px;">Active Project Members (<%= (project.projectMemberships || []).length %>)</h3>
+              <div class="ws-table-wrap">
+                <table class="ws-table">
+                  <thead><tr><th>Member</th><th>Role</th><% if (canManageProject) { %><th>Action</th><% } %></tr></thead>
+                  <tbody>
+                    <% (project.projectMemberships || []).forEach((pm) => { if (!pm.user) return; %>
+                      <tr>
+                        <td><strong><%= pm.user.fullName %></strong><br><small class="ws-muted">@<%= pm.user.username %></small></td>
+                        <td><span class="ws-chip"><%= pm.roleInProject %></span></td>
+                        <% if (canManageProject) { %>
+                          <td>
+                            <% if (Number(pm.user.id) !== Number(project.projectManagerId)) { %>
+                              <form method="post" action="<%= wsBasePath %>/projects/<%= project.id %>/members/<%= pm.user.id %>/remove">
+                                <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                                <button type="submit" class="ws-btn ws-btn-sm ws-btn-danger">Remove</button>
+                              </form>
+                            <% } else { %>
+                              <span class="ws-muted" style="font-size:12px;">Assigned PM</span>
+                            <% } %>
+                          </td>
+                        <% } %>
+                      </tr>
+                    <% }) %>
+                    <% if (!(project.projectMemberships || []).length) { %><tr><td colspan="3" class="ws-empty">No members added yet.</td></tr><% } %>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. PM Authoritative Tasks -->
+        <div id="pmTasks" data-tab-panel-group="pmProj" hidden>
+          <% if (projectScopeInfo && projectScopeInfo.canCreateTasks) { %>
+            <form method="post" action="<%= wsBasePath %>/work/tasks" class="ws-form-grid" style="margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--ws-line);">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <input type="hidden" name="projectId" value="<%= project.id %>">
+              <div class="ws-field"><label>Task Title *</label><input type="text" name="title" required placeholder="Deliverable or implementation task"></div>
+              <div class="ws-field"><label>Project Team</label>
+                <select name="teamId" id="wsProjTaskTeamSelect">
+                  <option value="">General Project</option>
+                  <% (projectTeams || []).forEach((t) => {
+                    const memberIds = Array.from(new Set([...(t.teamMemberships || []).map((m) => m.userId), ...(t.teamLeadId ? [t.teamLeadId] : [])]));
+                  %>
+                    <option value="<%= t.id %>" data-member-ids="<%= memberIds.join(',') %>"><%= t.name %> (Lead: <%= t.teamLead ? t.teamLead.fullName : 'Unassigned' %>)</option>
+                  <% }) %>
+                </select>
+              </div>
+              <div class="ws-field"><label>Assign To</label>
+                <select name="assigneeUserId" id="wsProjTaskAssigneeSelect">
+                  <option value="">Unassigned (Backlog Draft)</option>
+                  <% (project.projectMemberships || []).forEach((pm) => { if (!pm.user) return; %><option value="<%= pm.user.id %>"><%= pm.user.fullName %></option><% }) %>
+                </select>
+              </div>
+              <div class="ws-field"><label>Priority</label><select name="priority"><option value="Low">Low</option><option value="Medium" selected>Medium</option><option value="High">High</option><option value="Critical">Critical</option></select></div>
+              <div class="ws-field"><label>Start Date</label><input type="date" name="startDate"></div>
+              <div class="ws-field"><label>Due Date</label><input type="date" name="dueDate"></div>
+              <div class="ws-field"><label>Instructions</label><input type="text" name="instructions" placeholder="Execution guidelines for assignee"></div>
+              <div class="ws-field"><label>Acceptance Criteria</label><input type="text" name="acceptanceCriteria" placeholder="Definition of done"></div>
+              <div class="ws-field"><label>Dependencies</label><input type="text" name="dependencies" placeholder="e.g. JDS-TSK-001"></div>
+              <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Create &amp; Assign Task</button></div>
+            </form>
+            <script>
+              (function () {
+                var tSel = document.getElementById('wsProjTaskTeamSelect');
+                var aSel = document.getElementById('wsProjTaskAssigneeSelect');
+                if (!tSel || !aSel) return;
+                tSel.addEventListener('change', function () {
+                  var opt = tSel.options[tSel.selectedIndex];
+                  var mStr = opt && opt.value ? opt.getAttribute('data-member-ids') : '';
+                  var allowed = mStr ? mStr.split(',').filter(Boolean) : null;
+                  Array.from(aSel.options).forEach(function (o) {
+                    if (!o.value) return;
+                    var show = !allowed || allowed.indexOf(o.value) !== -1;
+                    o.hidden = !show;
+                    if (!show && o.selected) aSel.value = '';
+                  });
+                });
+              })();
+            </script>
+          <% } %>
+
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Task</th><th>Assignee</th><th>Team Lead</th><th>Priority</th><th>Due Date</th><th>Status</th><th>Open</th></tr></thead>
+              <tbody>
+                <% (projectTasks || []).forEach((t) => { %>
+                  <tr>
+                    <td><code><%= t.taskCode %></code> <strong><%= t.title %></strong></td>
+                    <td><%= t.assignee ? t.assignee.fullName : 'Unassigned' %></td>
+                    <td><%= t.teamId ? (t.teamLead ? t.teamLead.fullName : 'Unassigned Lead') : 'Project-Wide · PM Review' %></td>
+                    <td><span class="ws-badge is-<%= ['High','Critical'].includes(t.priority) ? 'warn' : 'neutral' %>"><%= t.priority %></span></td>
+                    <td><%= t.dueDate || '—' %></td>
+                    <td><span class="ws-chip"><%= t.status %></span></td>
+                    <td>
+                      <% if (typeof canViewTaskMap === 'undefined' || canViewTaskMap[t.id]) { %>
+                        <a href="<%= wsBasePath %>/work/tasks/<%= t.id %>" class="ws-btn ws-btn-sm ws-btn-secondary">Open</a>
+                      <% } else { %>
+                        <span class="ws-muted" style="font-size:12px;">Private Task</span>
+                      <% } %>
+                    </td>
+                  </tr>
+                <% }) %>
+                <% if (!(projectTasks || []).length) { %><tr><td colspan="7" class="ws-empty">No tasks created for this project yet.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 4. Milestones -->
+        <div id="pmMilestones" data-tab-panel-group="pmProj" hidden>
+          <% if (canManageProject) { %>
+            <form method="post" action="<%= wsBasePath %>/projects/<%= project.id %>/milestones" class="ws-filter-bar" style="margin-bottom:14px;">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <input type="text" name="title" required placeholder="Milestone title">
+              <input type="text" name="description" placeholder="Deliverable criteria / notes" style="min-width:200px;">
+              <input type="date" name="dueDate">
+              <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Add Milestone</button>
+            </form>
+          <% } %>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Milestone &amp; Criteria</th><th>Due Date</th><th>Status / Completed</th><% if (canManageProject) { %><th>Update</th><% } %></tr></thead>
+              <tbody>
+                <% project.milestones.forEach((m) => { %>
+                  <tr>
+                    <td><strong><%= m.title %></strong><% if (m.description) { %><br><small class="ws-muted"><%= m.description %></small><% } %></td>
+                    <td><%= m.dueDate || '—' %></td>
+                    <td><span class="ws-chip"><%= m.status %></span><% if (m.completedAt) { %><br><small class="ws-muted">Done <%= new Date(m.completedAt).toLocaleDateString() %></small><% } %></td>
+                    <% if (canManageProject) { %>
+                      <td>
+                        <form method="post" action="<%= wsBasePath %>/projects/<%= project.id %>/milestones/<%= m.id %>/status" class="ws-inline-form">
+                          <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                          <select name="status"><% milestoneStatuses.forEach((ms) => { %><option value="<%= ms %>" <%= m.status === ms ? 'selected' : '' %>><%= ms %></option><% }) %></select>
+                          <button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Save</button>
+                        </form>
+                      </td>
+                    <% } %>
+                  </tr>
+                <% }) %>
+                <% if (!project.milestones.length) { %><tr><td colspan="4" class="ws-empty">No milestones added yet.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 5. Official Documents with Explicit Audience Sharing -->
+        <div id="pmDocs" data-tab-panel-group="pmProj" hidden>
+          <p class="ws-muted" style="margin:0 0 12px;font-size:12.5px;">
+            Official Reference Documents (Project Brief, Architecture, API, Designs; SRS/BRD recommended for software/client projects, optional for internal/ops projects). Submitted task work appears under <strong>Deliverables</strong>.
+          </p>
+          <% if (projectScopeInfo && projectScopeInfo.canUploadOfficialDocs) { %>
+            <form method="post" action="<%= wsBasePath %>/projects/<%= project.id %>/official-docs?_csrf=<%= encodeURIComponent(wsCsrfToken) %>" enctype="multipart/form-data" class="ws-form-grid" style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--ws-line);">
+              <div class="ws-field"><label>Document Title *</label><input type="text" name="title" required placeholder="Architecture Spec / SRS / Client Sign-off"></div>
+              <div class="ws-field"><label>Document Category *</label>
+                <select name="documentCategory">
+                  <% (typeof documentCategories !== 'undefined' ? documentCategories : ['Project Brief','SRS','BRD','Technical Architecture','API Documentation','Database Schema','UI/UX Designs','Reference Materials','Other Project Documents']).forEach((cat) => { %>
+                    <option value="<%= cat %>"><%= cat %></option>
+                  <% }) %>
+                </select>
+              </div>
+              <div class="ws-field"><label>Audience Scope *</label>
+                <select name="audienceType">
+                  <option value="ProjectTeam">Project Team (Active Members &amp; Leads)</option>
+                  <option value="SelectedTeam">Selected Team Only</option>
+                  <option value="EntireProject">Entire Project</option>
+                  <option value="OwnerShare">Owner / Super Admin Share</option>
+                  <option value="SelectedMembers">Selected Members Only</option>
+                  <option value="PrivateDraft">Private Draft (Uploader Only)</option>
+                </select>
+              </div>
+              <div class="ws-field"><label>Target Team (if Selected Team)</label>
+                <select name="teamId">
+                  <option value="">None</option>
+                  <% (projectTeams || []).forEach((t) => { %><option value="<%= t.id %>"><%= t.name %></option><% }) %>
+                </select>
+              </div>
+              <div class="ws-field"><label>Select Specific Members / Owners (optional)</label>
+                <select name="selectedMemberIds" multiple style="min-height:70px;">
+                  <% (project.projectMemberships || []).forEach((pm) => { if (!pm.user) return; %><option value="<%= pm.user.id %>"><%= pm.user.fullName %> (Member)</option><% }) %>
+                  <% (superAdmins || []).forEach((sa) => { %><option value="<%= sa.id %>"><%= sa.fullName %> (Owner / Super Admin)</option><% }) %>
+                </select>
+              </div>
+              <div class="ws-field"><label>Description</label><input type="text" name="description" placeholder="Summary of changes or scope"></div>
+              <div class="ws-field"><label>File (PDF/DOC/DOCX) *</label><input type="file" name="officialDoc" required></div>
+              <label class="ws-check-inline"><input type="checkbox" name="notifyEmail" value="1"> Notify authorized audience by email</label>
+              <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Upload Official Document</button></div>
+            </form>
+          <% } %>
+
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Title</th><th>Version</th><th>Audience ("Who Can Access?")</th><th>Uploaded By</th><th>Download</th></tr></thead>
+              <tbody>
+                <% (officialDocs || []).forEach((d) => { %>
+                  <tr>
+                    <td><span class="ws-chip" style="margin-right:6px;"><%= d.documentCategory || 'Other Project Documents' %></span><strong><%= d.title %></strong><br><small class="ws-muted"><%= d.description || d.fileName %></small></td>
+                    <td><code>v<%= d.versionNumber %></code> · <%= d.fileType %></td>
+                    <td>
+                      <span class="ws-badge is-info"><%= d.audienceType || d.visibility %></span>
+                      <% if (d.team) { %><br><small class="ws-muted">Team: <%= d.team.name %></small><% } %>
+                      <% if (d.grants && d.grants.length) { %><br><small class="ws-muted">Grants: <%= d.grants.map((g) => g.user?.fullName).filter(Boolean).join(', ') %></small><% } %>
+                    </td>
+                    <td><%= d.uploader ? d.uploader.fullName : '—' %></td>
+                    <td><a href="<%= wsBasePath %>/projects/official-docs/<%= d.id %>/download" class="ws-btn ws-btn-sm ws-btn-secondary">Download</a></td>
+                  </tr>
+                <% }) %>
+                <% if (!(officialDocs || []).length) { %><tr><td colspan="5" class="ws-empty">No official documents accessible to you in this project.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 6. Deliverables -->
+        <div id="pmDeliverables" data-tab-panel-group="pmProj" hidden>
+          <div class="ws-table-wrap">
+            <table class="ws-table">
+              <thead><tr><th>Deliverable</th><th>Task</th><th>Submitted By</th><th>Reviewer</th><th>Status</th></tr></thead>
+              <tbody>
+                <% (deliverables || []).forEach((d) => { %>
+                  <tr>
+                    <td><strong><%= d.title %></strong></td>
+                    <td><%= d.task ? `${d.task.taskCode} · ${d.task.title}` : 'Project-level' %></td>
+                    <td><%= d.submitter ? d.submitter.fullName : '—' %></td>
+                    <td><%= d.reviewer ? d.reviewer.fullName : '—' %></td>
+                    <td><span class="ws-chip"><%= d.status %></span></td>
+                  </tr>
+                <% }) %>
+                <% if (!(deliverables || []).length) { %><tr><td colspan="5" class="ws-empty">No deliverables submitted yet.</td></tr><% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 7. RAID & Scope Change Requests -->
+        <div id="pmRaid" data-tab-panel-group="pmProj" hidden>
+          <% if (projectScopeInfo && projectScopeInfo.canManageRaid) { %>
+            <div class="ws-grid-2" style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--ws-line);">
+              <form method="post" action="<%= wsBasePath %>/projects/<%= project.id %>/raid" class="ws-form-grid">
+                <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                <div class="ws-field"><label>RAID Type</label><select name="itemType"><option value="Risk">Risk</option><option value="Assumption">Assumption</option><option value="Issue">Issue</option><option value="Dependency">Dependency</option></select></div>
+                <div class="ws-field"><label>Severity</label><select name="severity"><option value="Low">Low</option><option value="Medium" selected>Medium</option><option value="High">High</option><option value="Critical">Critical</option></select></div>
+                <div class="ws-field"><label>Title *</label><input type="text" name="title" required placeholder="Risk, issue, or dependency"></div>
+                <div class="ws-field"><label>Mitigation / Resolution</label><input type="text" name="mitigationPlan" placeholder="Plan to mitigate or resolve"></div>
+                <div class="ws-field"><label>Review Date</label><input type="date" name="dueDate"></div>
+                <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-sm ws-btn-secondary">Log RAID Item</button></div>
+              </form>
+
+              <% if (projectScopeInfo.canRequestScopeChange) { %>
+                <form method="post" action="<%= wsBasePath %>/projects/<%= project.id %>/scope-change" class="ws-form-grid">
+                  <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                  <div class="ws-field"><label>Request Type</label><select name="requestType"><option value="project_scope_change">Material Scope Change</option><option value="client_commitment_change">Client Commitment Change</option><option value="additional_spending">Additional Spending</option></select></div>
+                  <div class="ws-field"><label>Change Title *</label><input type="text" name="title" required placeholder="Summary of requested change"></div>
+                  <div class="ws-field"><label>Description &amp; Reason *</label><input type="text" name="description" required placeholder="Business reason & details"></div>
+                  <div class="ws-field"><label>Timeline Impact</label><input type="text" name="timelineImpact" placeholder="e.g. +5 business days"></div>
+                  <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Submit for Owner Approval</button></div>
+                </form>
+              <% } %>
+            </div>
+          <% } %>
+
+          <div class="ws-grid-2">
+            <div>
+              <h3 style="margin:0 0 8px;font-size:14px;">RAID Register</h3>
+              <div class="ws-table-wrap">
+                <table class="ws-table">
+                  <thead><tr><th>Type</th><th>Title</th><th>Severity</th><th>Status</th></tr></thead>
+                  <tbody>
+                    <% (raidItems || []).forEach((r) => { %>
+                      <tr><td><span class="ws-chip"><%= r.itemType %></span></td><td><strong><%= r.title %></strong><br><small class="ws-muted"><%= r.mitigationPlan || '—' %></small></td><td><%= r.severity %></td><td><%= r.status %></td></tr>
+                    <% }) %>
+                    <% if (!(raidItems || []).length) { %><tr><td colspan="4" class="ws-empty">No RAID items logged.</td></tr><% } %>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div>
+              <h3 style="margin:0 0 8px;font-size:14px;">Owner Scope Change Requests</h3>
+              <div class="ws-table-wrap">
+                <table class="ws-table">
+                  <thead><tr><th>Request</th><th>Type</th><th>Status</th></tr></thead>
+                  <tbody>
+                    <% (scopeRequests || []).forEach((sr) => { %>
+                      <tr><td><strong><%= sr.title %></strong><br><small class="ws-muted"><%= sr.description %></small></td><td><%= sr.requestType %></td><td><span class="ws-badge is-<%= sr.status === 'Approved' ? 'success' : (sr.status === 'Rejected' ? 'danger' : 'warn') %>"><%= sr.status %></span></td></tr>
+                    <% }) %>
+                    <% if (!(scopeRequests || []).length) { %><tr><td colspan="3" class="ws-empty">No scope change requests submitted.</td></tr><% } %>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8. Notes -->
+        <div id="pmComments" data-tab-panel-group="pmProj" hidden>
+          <p class="ws-muted" style="margin:0 0 10px;font-size:12.5px;">Visibility: <strong>Project Team Only</strong> &mdash; visible to assigned project members and Super Admin.</p>
+          <form method="post" action="<%= wsBasePath %>/projects/<%= project.id %>/comments" class="ws-filter-bar" style="margin-bottom:14px;">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <input type="text" name="body" required placeholder="Post a project note..." style="min-width:280px;flex:1;">
+            <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Post Note</button>
+          </form>
+          <% (project.comments || []).forEach((c) => { %>
+            <div class="ws-timeline-item" style="margin-bottom:8px;">
+              <strong><%= c.author ? c.author.fullName : 'Member' %></strong> · <small class="ws-muted"><%= new Date(c.createdAt).toLocaleString() %></small>
+              <p style="margin:4px 0 0;"><%= c.body %></p>
+            </div>
+          <% }) %>
+          <% if (!(project.comments || []).length) { %><p class="ws-empty">No project notes yet.</p><% } %>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>

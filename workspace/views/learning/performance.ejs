@@ -1,0 +1,104 @@
+<%- include('../partials/header') %>
+<div class="ws-layout">
+  <%- include('../partials/sidebar') %>
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <button type="button" class="ws-menu-toggle" id="wsMenuToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+      <div>
+        <span class="ws-eyebrow">Development</span>
+        <h1>Assessments &amp; Performance Evaluations</h1>
+      </div>
+    </header>
+
+    <div class="ws-content">
+      <% if (notice) { %><div class="ws-alert ws-alert-success"><%= notice %></div><% } %>
+      <% if (error) { %><div class="ws-alert ws-alert-error"><%= error %></div><% } %>
+
+      <% if (rubric) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head">
+            <h2>Active Evaluation Rubric: <%= rubric.name %></h2>
+            <p>Scores are weighted for transparent developmental feedback (not automated hiring/rejection).</p>
+          </div>
+          <div class="ws-chip-row">
+            <span class="ws-chip">Task Completion: <%= rubric.taskCompletionWeight %>%</span>
+            <span class="ws-chip">Technical Skills: <%= rubric.technicalSkillsWeight %>%</span>
+            <span class="ws-chip">Code Quality: <%= rubric.codeQualityWeight %>%</span>
+            <span class="ws-chip">Problem Solving: <%= rubric.problemSolvingWeight %>%</span>
+            <span class="ws-chip">Communication: <%= rubric.communicationWeight %>%</span>
+            <span class="ws-chip">Teamwork: <%= rubric.teamworkWeight %>%</span>
+            <span class="ws-chip">Attendance: <%= rubric.attendanceWeight %>%</span>
+          </div>
+
+          <% if (canConfigureRubric) { %>
+            <form method="post" action="<%= wsBasePath %>/performance/rubric" class="ws-form-grid" style="margin-top:18px;">
+              <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+              <label class="ws-field"><span>Task %</span><input type="number" name="taskCompletionWeight" value="<%= rubric.taskCompletionWeight %>" min="0" max="100" required></label>
+              <label class="ws-field"><span>Technical %</span><input type="number" name="technicalSkillsWeight" value="<%= rubric.technicalSkillsWeight %>" min="0" max="100" required></label>
+              <label class="ws-field"><span>Code Quality %</span><input type="number" name="codeQualityWeight" value="<%= rubric.codeQualityWeight %>" min="0" max="100" required></label>
+              <label class="ws-field"><span>Problem Solving %</span><input type="number" name="problemSolvingWeight" value="<%= rubric.problemSolvingWeight %>" min="0" max="100" required></label>
+              <label class="ws-field"><span>Communication %</span><input type="number" name="communicationWeight" value="<%= rubric.communicationWeight %>" min="0" max="100" required></label>
+              <label class="ws-field"><span>Teamwork %</span><input type="number" name="teamworkWeight" value="<%= rubric.teamworkWeight %>" min="0" max="100" required></label>
+              <label class="ws-field"><span>Attendance %</span><input type="number" name="attendanceWeight" value="<%= rubric.attendanceWeight %>" min="0" max="100" required></label>
+              <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-secondary">Update Rubric Weights (Must Equal 100%)</button></div>
+            </form>
+          <% } %>
+        </section>
+      <% } %>
+
+      <% if (canEvaluate) { %>
+        <section class="ws-panel">
+          <div class="ws-panel-head"><h2>Submit Performance Evaluation</h2></div>
+          <form method="post" action="<%= wsBasePath %>/performance/evaluate" class="ws-form-grid">
+            <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+            <label class="ws-field">
+              <span>Intern / Employee *</span>
+              <select name="evaluateeUserId" required>
+                <option value="">Select member</option>
+                <% users.forEach((u) => { %><option value="<%= u.id %>"><%= u.fullName %> (@<%= u.username %>)</option><% }) %>
+              </select>
+            </label>
+            <label class="ws-field"><span>Review Period *</span><input type="text" name="reviewPeriod" required placeholder="e.g. Dec 2026 / Final"></label>
+            <label class="ws-field"><span>Task Completion (0-100)</span><input type="number" name="taskCompletionScore" min="0" max="100" required></label>
+            <label class="ws-field"><span>Technical Skills (0-100)</span><input type="number" name="technicalSkillsScore" min="0" max="100" required></label>
+            <label class="ws-field"><span>Code Quality (0-100)</span><input type="number" name="codeQualityScore" min="0" max="100" required></label>
+            <label class="ws-field"><span>Problem Solving (0-100)</span><input type="number" name="problemSolvingScore" min="0" max="100" required></label>
+            <label class="ws-field"><span>Communication (0-100)</span><input type="number" name="communicationScore" min="0" max="100" required></label>
+            <label class="ws-field"><span>Teamwork (0-100)</span><input type="number" name="teamworkScore" min="0" max="100" required></label>
+            <label class="ws-field"><span>Attendance (0-100)</span><input type="number" name="attendanceScore" min="0" max="100" required></label>
+            <label class="ws-field" style="grid-column: 1 / -1;"><span>Strengths</span><textarea name="strengths" rows="2"></textarea></label>
+            <label class="ws-field" style="grid-column: 1 / -1;"><span>Improvement Plan</span><textarea name="improvementPlan" rows="2"></textarea></label>
+            <label class="ws-field" style="grid-column: 1 / -1;"><span>Feedback</span><textarea name="feedback" rows="2"></textarea></label>
+            <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Submit Evaluation</button></div>
+          </form>
+        </section>
+      <% } %>
+
+      <section class="ws-panel">
+        <div class="ws-panel-head"><h2>Evaluation History</h2></div>
+        <div class="ws-table-wrap">
+          <table class="ws-table">
+            <thead><tr><th>Member</th><th>Period</th><th>Evaluator</th><th>Weighted Score</th><th>Strengths &amp; Improvement Plan</th></tr></thead>
+            <tbody>
+              <% if (!evaluations.length) { %><tr><td colspan="5" class="ws-empty">No evaluations recorded yet.</td></tr><% } %>
+              <% evaluations.forEach((ev) => { %>
+                <tr>
+                  <td><strong><%= ev.evaluatee ? ev.evaluatee.fullName : '—' %></strong></td>
+                  <td><%= ev.reviewPeriod %></td>
+                  <td><%= ev.evaluator ? ev.evaluator.fullName : '—' %></td>
+                  <td><span class="ws-badge is-success"><%= ev.weightedTotal %>%</span></td>
+                  <td>
+                    <% if (ev.strengths) { %><strong>Strengths:</strong> <%= ev.strengths %><br><% } %>
+                    <% if (ev.improvementPlan) { %><strong>Plan:</strong> <%= ev.improvementPlan %><br><% } %>
+                    <% if (ev.feedback) { %><small><%= ev.feedback %></small><% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<%- include('../partials/footer') %>
