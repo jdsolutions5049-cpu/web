@@ -35,17 +35,9 @@ if (process.env.TRUST_PROXY_HOPS) {
 } else if (isProduction) app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
-const workspaceHost = (process.env.WORKSPACE_HOST || 'workspace.jdsolutionss.com').toLowerCase();
-app.use((req, res, next) => {
-  const requestHost = (req.hostname || '').toLowerCase();
-  if (requestHost === workspaceHost || (!isProduction && requestHost === 'workspace.localhost')) {
-    return workspaceApp(req, res, next);
-  }
-  next();
-});
-if (!isProduction) {
-  app.use('/workspace', workspaceApp);
-}
+// Mount JD WorkSpace at /workspace in both production and development
+// Single Node.js process: Main Website at /, JD WorkSpace at /workspace
+app.use('/workspace', workspaceApp);
 
 const isBrowserSameOriginRequest = (req) => {
   const host = req.get('host') || '';

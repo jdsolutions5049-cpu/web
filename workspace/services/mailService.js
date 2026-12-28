@@ -84,9 +84,11 @@ const getEmailDeliveryMode = () => {
 const isSmtpConfigured = (cfg = getSmtpConfig()) => Boolean(cfg.isEnabled !== false && cfg.host && cfg.user && cfg.pass && cfg.fromEmail);
 
 const getWorkspaceBaseUrl = () => {
+  const explicit = String(process.env.WORKSPACE_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  if (explicit) return explicit;
   if (process.env.NODE_ENV === 'production') {
-    const host = process.env.WORKSPACE_HOST || 'workspace.jdsolutionss.com';
-    return `https://${host}`;
+    const siteHost = String(process.env.SITE_HOST || 'jdsolutionss.com').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+    return `https://${siteHost}/workspace`;
   }
   const port = Number(process.env.PORT) || 3000;
   return `http://localhost:${port}/workspace`;
