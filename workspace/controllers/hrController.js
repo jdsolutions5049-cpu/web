@@ -30,7 +30,7 @@ const {
   generateTemporaryPassword,
 } = require('../services/idGenerator');
 const { hashPassword } = require('../services/passwordService');
-const { sendInternWelcomeEmail, sendInternMentorAssignedEmail } = require('../services/mailService');
+const { sendInternWelcomeEmail, sendInternMentorAssignedEmail, enqueueEmail, getWorkspaceBaseUrl } = require('../services/mailService');
 const { RESUME_DIR } = require('../middleware/upload');
 const { recordAuditEvent } = require('../services/auditService');
 const { computeTaskTrackingSummary } = require('../services/projectTrackingService');
@@ -131,11 +131,11 @@ const validateActiveMentorUser = async (mentorUserId) => {
 
 const getTempExpiry = () => new Date(Date.now() + TEMP_PASSWORD_TTL_HOURS * 60 * 60 * 1000);
 
-const notifySuperAdmins = async (title, message, linkPath = '/admin/approvals') => {
+const notifySuperAdmins = async (title, message, linkPath = '/admin/approvals', { emailKey = null, relatedType = null, relatedId = null, triggeredBy = null } = {}) => {
   const admins = await User.findAll({
     where: { status: 'active' },
     include: [{ model: Role, as: 'roles', where: { slug: 'super_admin' }, required: true, through: { attributes: [] } }],
-    attributes: ['id'],
+    attributes: ['id', 'email', 'fullName'],
   });
   if (!admins.length) return;
   const now = new Date();
@@ -149,6 +149,26 @@ const notifySuperAdmins = async (title, message, linkPath = '/admin/approvals') 
       createdAt: now,
     }))
   ).catch(() => {});
+  if (emailKey) {
+    const destUrl = `${getWorkspaceBaseUrl()}${linkPath.startsWith('/') ? linkPath : `/${linkPath}`}`;
+    for (const a of admins) {
+      if (!a.email) continue;
+      await enqueueEmail({
+        recipientEmail: a.email,
+        recipientUserId: a.id,
+        templateKey: 'notification_email',
+        vars: {
+          priority: 'Important',
+          title: title.slice(0, 180),
+          message: `${message}\n\nReview in JD WorkSpace: ${destUrl}`,
+        },
+        relatedType: relatedType || 'intern',
+        relatedId: relatedId || null,
+        triggeredBy: triggeredBy || null,
+        idempotencyKey: `${emailKey}_${a.id}`,
+      }).catch(() => {});
+    }
+  }
 };
 
 const resolveDomainId = async ({ domainId, newDomainName, newDomainCategory, actorUserId, transaction }) => {
@@ -1481,6 +1501,214 @@ exports.terminateInternship = async (req, res, next) => {
   }
 };
 
+exports.editRejectedIntern = async (req, res, next) => {
+  const basePath = req.baseUrl || '';
+  const tabSuffix = '&tab=pending';
+  try {
+    const intern = await Intern.findByPk(req.params.id, { include: [{ model: User, as: 'user' }] });
+    if (!intern || !intern.user) {
+      return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent('Intern not found.')}${tabSuffix}`);
+    }
+    const blockReason = getInternMutationBlockReason(intern);
+    if (blockReason) {
+      return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent(blockReason)}${tabSuffix}`);
+    }
+    if (intern.approvalStatus !== 'rejected') {
+      return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent('Only rejected intern applications can be edited through this workflow.')}${tabSuffix}`);
+    }
+
+    const fullName = String(req.body.fullName || '').trim().slice(0, 120);
+    const email = String(req.body.email || '').trim().toLowerCase().slice(0, 254);
+    const phone = String(req.body.phone || '').trim().slice(0, 32);
+    const joiningDate = String(req.body.joiningDate || '').trim();
+    const endDate = String(req.body.endDate || '').trim() || null;
+    const college = String(req.body.college || '').trim().slice(0, 160) || null;
+    const mode = ['Online', 'Offline', 'Hybrid'].includes(req.body.mode) ? req.body.mode : 'Offline';
+    const rawDuration = String(req.body.durationLabel || '').trim().slice(0, 60);
+    const departmentId = req.body.departmentId ? Number(req.body.departmentId) : null;
+    const batchId = req.body.batchId ? Number(req.body.batchId) : null;
+    const mentorType = req.body.mentorType === 'external' ? 'external' : 'internal';
+    const submitAfterSave = req.body.submitAction === 'resubmit';
+
+    if (!fullName || fullName.length < 2) {
+      return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent('Full name is required (min 2 characters).')}${tabSuffix}`);
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent('A valid email address is required.')}${tabSuffix}`);
+    }
+    if (phone.length < 7) {
+      return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent('A valid phone number (min 7 characters) is required.')}${tabSuffix}`);
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(joiningDate)) {
+      return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent('A valid joining date (YYYY-MM-DD) is required.')}${tabSuffix}`);
+    }
+    if (endDate && !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+      return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent('End date must be a valid YYYY-MM-DD date.')}${tabSuffix}`);
+    }
+    if (endDate && endDate < joiningDate) {
+      return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent('End date must be on or after the joining date.')}${tabSuffix}`);
+    }
+
+    const emailConflict = await User.findOne({
+      where: {
+        email,
+        id: { [Op.ne]: intern.userId },
+      },
+      attributes: ['id'],
+    });
+    if (emailConflict) {
+      return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent(`Email "${email}" is already registered to another user account.`)}${tabSuffix}`);
+    }
+
+    let mentorUserId = null;
+    let externalMentorName = null;
+    let externalMentorDesignation = null;
+    let externalMentorDepartment = null;
+    let externalMentorEmail = null;
+    let externalMentorPhone = null;
+
+    if (mentorType === 'external') {
+      externalMentorName = String(req.body.externalMentorName || '').trim().slice(0, 120) || null;
+      externalMentorDesignation = String(req.body.externalMentorDesignation || '').trim().slice(0, 120) || null;
+      externalMentorDepartment = String(req.body.externalMentorDepartment || '').trim().slice(0, 120) || null;
+      externalMentorEmail = String(req.body.externalMentorEmail || '').trim().toLowerCase().slice(0, 254) || null;
+      externalMentorPhone = String(req.body.externalMentorPhone || '').trim().slice(0, 32) || null;
+      if (!externalMentorName) {
+        return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent('External mentor full name is required.')}${tabSuffix}`);
+      }
+      if (externalMentorEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(externalMentorEmail)) {
+        return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent('External mentor email must be valid.')}${tabSuffix}`);
+      }
+    } else if (req.body.mentorUserId) {
+      const mentor = await validateEligibleEmployeeMentor(req.body.mentorUserId);
+      mentorUserId = mentor.id;
+    }
+
+    const previousSnapshot = {
+      fullName: intern.user.fullName,
+      email: intern.user.email,
+      phone: intern.phone,
+      joiningDate: intern.joiningDate,
+      endDate: intern.endDate,
+      domainId: intern.domainId,
+      departmentId: intern.departmentId,
+      designationId: intern.designationId,
+      positionTitle: intern.positionTitle,
+      batchId: intern.batchId,
+      mode: intern.mode,
+      college: intern.college,
+      durationLabel: intern.durationLabel,
+      mentorType: intern.mentorType,
+      mentorUserId: intern.mentorUserId,
+      externalMentorName: intern.externalMentorName,
+      approvalStatus: intern.approvalStatus,
+    };
+
+    const canonicalDesig = await resolveCanonicalDesignation({
+      designationId: req.body.designationId,
+      positionTitle: req.body.positionTitle,
+      fallbackTitle: intern.positionTitle || 'Intern',
+    });
+    const durationLabel = rawDuration || computeDurationLabel(joiningDate, endDate, intern.durationLabel);
+
+    let resolvedDomainId = intern.domainId;
+    await sequelize.transaction(async (transaction) => {
+      resolvedDomainId = await resolveDomainId({
+        domainId: req.body.domainId ? Number(req.body.domainId) : null,
+        newDomainName: req.body.newDomainName,
+        newDomainCategory: req.body.newDomainCategory,
+        actorUserId: req.wsUser.id,
+        transaction,
+      });
+
+      await intern.user.update({
+        fullName,
+        email,
+        status: submitAfterSave ? 'pending' : intern.user.status,
+      }, { transaction });
+
+      await intern.update({
+        phone,
+        joiningDate,
+        endDate,
+        domainId: resolvedDomainId,
+        departmentId,
+        designationId: canonicalDesig.designationId,
+        positionTitle: canonicalDesig.positionTitle,
+        batchId,
+        mode,
+        college,
+        durationLabel,
+        mentorType,
+        mentorUserId,
+        externalMentorName,
+        externalMentorDesignation,
+        externalMentorDepartment,
+        externalMentorEmail,
+        externalMentorPhone,
+        ...(submitAfterSave ? { approvalStatus: 'pending_approval', resubmittedAt: new Date() } : {}),
+      }, { transaction });
+    });
+
+    const updatedSnapshot = {
+      fullName,
+      email,
+      phone,
+      joiningDate,
+      endDate,
+      domainId: resolvedDomainId,
+      departmentId,
+      designationId: canonicalDesig.designationId,
+      positionTitle: canonicalDesig.positionTitle,
+      batchId,
+      mode,
+      college,
+      durationLabel,
+      mentorType,
+      mentorUserId,
+      externalMentorName,
+      approvalStatus: submitAfterSave ? 'pending_approval' : 'rejected',
+    };
+
+    await recordAuditEvent({
+      req,
+      actorUserId: req.wsUser.id,
+      action: 'INTERN_APPLICATION_EDITED',
+      targetType: 'intern',
+      targetId: intern.id,
+      oldValue: previousSnapshot,
+      newValue: updatedSnapshot,
+      details: { internCode: intern.internCode, submitAfterSave },
+    });
+
+    if (submitAfterSave) {
+      const resubTs = Date.now();
+      await recordAuditEvent({
+        req,
+        actorUserId: req.wsUser.id,
+        action: 'INTERN_RESUBMITTED',
+        targetType: 'intern',
+        targetId: intern.id,
+        details: { internCode: intern.internCode, editedBeforeResubmit: true },
+      });
+      await notifySuperAdmins(
+        `Intern Resubmitted (${intern.internCode})`,
+        `${fullName} (${intern.internCode}) was edited and resubmitted by ${req.wsUser.fullName} for Super Admin approval.`,
+        '/admin/approvals',
+        { emailKey: `intern_resubmit_${intern.id}_${resubTs}`, relatedType: 'intern', relatedId: intern.id, triggeredBy: req.wsUser.id }
+      );
+      return res.redirect(`${basePath}/hr/interns?notice=${encodeURIComponent(`Intern ${intern.internCode} updated and resubmitted for Super Admin approval.`)}${tabSuffix}`);
+    }
+
+    res.redirect(`${basePath}/hr/interns?notice=${encodeURIComponent(`Saved changes to rejected application ${intern.internCode}. Click Resubmit when ready for Super Admin approval.`)}${tabSuffix}`);
+  } catch (error) {
+    if (error.status === 400 || error.status === 409) {
+      return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent(error.message)}${tabSuffix}`);
+    }
+    next(error);
+  }
+};
+
 exports.resubmitIntern = async (req, res, next) => {
   const basePath = req.baseUrl || '';
   try {
@@ -1490,10 +1718,11 @@ exports.resubmitIntern = async (req, res, next) => {
       return res.redirect(`${basePath}/hr/interns?error=Only+rejected+intern+records+can+be+resubmitted.`);
     }
 
+    const resubmittedAt = new Date();
     await sequelize.transaction(async (transaction) => {
       await intern.update({
         approvalStatus: 'pending_approval',
-        resubmittedAt: new Date(),
+        resubmittedAt,
       }, { transaction });
       await intern.user.update({ status: 'pending' }, { transaction });
     });
@@ -1506,9 +1735,14 @@ exports.resubmitIntern = async (req, res, next) => {
       targetId: intern.id,
       details: { internCode: intern.internCode },
     });
-    await notifySuperAdmins(`Intern Resubmitted (${intern.internCode})`, `${intern.user.fullName} was resubmitted by HR.`);
+    await notifySuperAdmins(
+      `Intern Resubmitted (${intern.internCode})`,
+      `${intern.user.fullName} (${intern.internCode}) was resubmitted by ${req.wsUser.fullName} for Super Admin approval.`,
+      '/admin/approvals',
+      { emailKey: `intern_resubmit_${intern.id}_${resubmittedAt.getTime()}`, relatedType: 'intern', relatedId: intern.id, triggeredBy: req.wsUser.id }
+    );
 
-    res.redirect(`${basePath}/hr/interns?notice=${encodeURIComponent(`Intern ${intern.internCode} resubmitted for Super Admin approval.`)}`);
+    res.redirect(`${basePath}/hr/interns?notice=${encodeURIComponent(`Intern ${intern.internCode} resubmitted for Super Admin approval.`)}&tab=pending`);
   } catch (error) {
     next(error);
   }

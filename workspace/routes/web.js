@@ -261,6 +261,7 @@ router.post('/hr/domains/:id/toggle', requireWorkspaceAuth, requireRoles('super_
 router.get('/hr/interns', requireWorkspaceAuth, requireRoles('super_admin', 'hr'), hrController.listInterns);
 router.post('/hr/interns', requireWorkspaceAuth, requireRoles('super_admin', 'hr'), hrController.createIntern);
 router.post('/hr/interns/:id/update', requireWorkspaceAuth, requireRoles('super_admin', 'hr'), hrController.updateInternMaster);
+router.post('/hr/interns/:id/edit-rejected', requireWorkspaceAuth, requireRoles('super_admin', 'hr'), hrController.editRejectedIntern);
 router.post('/hr/interns/:id/extend', requireWorkspaceAuth, requireRoles('super_admin', 'hr'), hrController.extendInternship);
 router.post('/hr/interns/:id/terminate', requireWorkspaceAuth, requireRoles('super_admin', 'hr'), hrController.terminateInternship);
 router.post('/hr/interns/:id/mentor', requireWorkspaceAuth, requireRoles('super_admin', 'hr'), hrController.assignInternMentor);

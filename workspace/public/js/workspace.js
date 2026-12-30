@@ -37,6 +37,41 @@ document.addEventListener('DOMContentLoaded', () => {
     typeSelect.addEventListener('change', () => syncMentorMode(form));
   });
 
+  document.querySelectorAll('[data-open-modal]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.getAttribute('data-open-modal'));
+      if (!target) return;
+      target.hidden = false;
+      target.setAttribute('aria-hidden', 'false');
+    });
+  });
+
+  document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const overlay = btn.closest('.ws-overlay');
+      if (!overlay) return;
+      overlay.hidden = true;
+      overlay.setAttribute('aria-hidden', 'true');
+    });
+  });
+
+  document.querySelectorAll('.ws-overlay').forEach((overlay) => {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) {
+        overlay.hidden = true;
+        overlay.setAttribute('aria-hidden', 'true');
+      }
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    document.querySelectorAll('.ws-overlay:not([hidden])').forEach((overlay) => {
+      overlay.hidden = true;
+      overlay.setAttribute('aria-hidden', 'true');
+    });
+  });
+
   document.querySelectorAll('[data-messaging-shell]').forEach((shell) => {
     const memberFilter = shell.querySelector('[data-member-filter]');
     const memberRows = Array.from(shell.querySelectorAll('[data-member-row]'));

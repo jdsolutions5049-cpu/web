@@ -163,6 +163,7 @@
                       <% } else { %>
                       <div class="ws-inline-actions" style="flex-wrap:wrap;gap:6px;">
                         <% if (i.approvalStatus === 'rejected') { %>
+                          <button type="button" class="ws-btn ws-btn-sm ws-btn-secondary" data-open-modal="editRejectedIntern-<%= i.id %>">Edit</button>
                           <form method="post" action="<%= wsBasePath %>/hr/interns/<%= i.id %>/resubmit">
                             <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
                             <button type="submit" class="ws-btn ws-btn-sm ws-btn-primary">Resubmit</button>
@@ -238,6 +239,98 @@
           </table>
         </div>
       </section>
+      <% if (!isMentorOnly) { %>
+        <% interns.filter((i) => i.approvalStatus === 'rejected').forEach((i) => { const isExtRej = i.mentorType === 'external'; %>
+          <div class="ws-overlay" id="editRejectedIntern-<%= i.id %>" hidden aria-hidden="true">
+            <div class="ws-modal" style="width:min(780px, 100%);" role="dialog" aria-modal="true" aria-labelledby="editRejTitle-<%= i.id %>">
+              <div class="ws-modal-head">
+                <h3 id="editRejTitle-<%= i.id %>">Edit Rejected Intern Application — <code><%= i.internCode %></code></h3>
+                <button type="button" class="ws-btn ws-btn-sm ws-btn-ghost" data-close-modal>Cancel</button>
+              </div>
+              <% if (i.rejectionReason) { %>
+                <div class="ws-alert ws-alert-error" style="margin-bottom:12px;"><strong>Rejection Reason:</strong> <%= i.rejectionReason %></div>
+              <% } %>
+              <form method="post" action="<%= wsBasePath %>/hr/interns/<%= i.id %>/edit-rejected" class="ws-form-grid" data-mentor-form>
+                <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
+                <label class="ws-field"><span>Full Name *</span><input type="text" name="fullName" value="<%= i.user ? i.user.fullName : '' %>" required maxlength="120"></label>
+                <label class="ws-field"><span>Email *</span><input type="email" name="email" value="<%= i.user ? i.user.email : '' %>" required maxlength="254"></label>
+                <label class="ws-field"><span>Phone *</span><input type="text" name="phone" value="<%= i.phone || '' %>" required maxlength="32"></label>
+                <label class="ws-field"><span>Joining Date *</span><input type="date" name="joiningDate" value="<%= i.joiningDate || '' %>" required></label>
+                <label class="ws-field"><span>End Date</span><input type="date" name="endDate" value="<%= i.endDate || '' %>"></label>
+                <label class="ws-field">
+                  <span>Domain</span>
+                  <select name="domainId">
+                    <option value="">Select domain</option>
+                    <% domains.forEach((d) => { %><option value="<%= d.id %>" <%= Number(i.domainId) === Number(d.id) ? 'selected' : '' %>><%= d.name %></option><% }) %>
+                  </select>
+                </label>
+                <label class="ws-field"><span>Or Add New Domain</span><input type="text" name="newDomainName" placeholder="e.g. Cloud Security"></label>
+                <label class="ws-field">
+                  <span>Department</span>
+                  <select name="departmentId">
+                    <option value="">Unassigned</option>
+                    <% departments.forEach((dp) => { %><option value="<%= dp.id %>" <%= Number(i.departmentId) === Number(dp.id) ? 'selected' : '' %>><%= dp.name %></option><% }) %>
+                  </select>
+                </label>
+                <label class="ws-field">
+                  <span>Position / Track</span>
+                  <select name="designationId">
+                    <option value="">Default (Intern)</option>
+                    <% (designations || []).forEach((des) => { %><option value="<%= des.id %>" <%= Number(i.designationId) === Number(des.id) ? 'selected' : '' %>><%= des.name %></option><% }) %>
+                  </select>
+                </label>
+                <label class="ws-field">
+                  <span>Batch</span>
+                  <select name="batchId">
+                    <option value="">Select batch</option>
+                    <% batches.forEach((b) => { %><option value="<%= b.id %>" <%= Number(i.batchId) === Number(b.id) ? 'selected' : '' %>><%= b.name %> (<%= b.batchCode %>)</option><% }) %>
+                  </select>
+                </label>
+                <label class="ws-field">
+                  <span>Mode</span>
+                  <select name="mode">
+                    <option value="Offline" <%= i.mode === 'Offline' ? 'selected' : '' %>>Offline</option>
+                    <option value="Online" <%= i.mode === 'Online' ? 'selected' : '' %>>Online</option>
+                    <option value="Hybrid" <%= i.mode === 'Hybrid' ? 'selected' : '' %>>Hybrid</option>
+                  </select>
+                </label>
+                <label class="ws-field"><span>College</span><input type="text" name="college" value="<%= i.college || '' %>" maxlength="160"></label>
+                <label class="ws-field"><span>Duration</span><input type="text" name="durationLabel" value="<%= i.durationLabel || '' %>" placeholder="e.g. 6 Months" maxlength="60"></label>
+                <div class="ws-mentor-section" style="grid-column:1 / -1;border:1px solid var(--ws-border, #d8e8ee);border-radius:8px;padding:12px;background:var(--ws-surface-alt, #f8fbfd);">
+                  <label class="ws-field" style="max-width:340px;">
+                    <span>Mentor Type</span>
+                    <select name="mentorType" data-mentor-type>
+                      <option value="internal" <%= !isExtRej ? 'selected' : '' %>>Option A: Internal / Existing Employee Mentor</option>
+                      <option value="external" <%= isExtRej ? 'selected' : '' %>>Option B: External / Manual Mentor</option>
+                    </select>
+                  </label>
+                  <div class="ws-form-grid" data-mentor-option="internal" <%= isExtRej ? 'hidden style="display:none;margin-top:10px;"' : 'style="margin-top:10px;"' %>>
+                    <label class="ws-field">
+                      <span>Select Existing Employee Mentor</span>
+                      <select name="mentorUserId" <%= isExtRej ? 'disabled' : '' %>>
+                        <option value="">Unassigned</option>
+                        <% mentors.forEach((m) => { %><option value="<%= m.id %>" <%= Number(i.mentorUserId) === Number(m.id) ? 'selected' : '' %>><%= m.fullName %></option><% }) %>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="ws-form-grid" data-mentor-option="external" <%= !isExtRej ? 'hidden style="display:none;margin-top:10px;"' : 'style="margin-top:10px;"' %>>
+                    <label class="ws-field"><span>Mentor Full Name *</span><input type="text" name="externalMentorName" value="<%= i.externalMentorName || '' %>" placeholder="Full name" <%= !isExtRej ? 'disabled' : 'required' %>></label>
+                    <label class="ws-field"><span>Designation / Position</span><input type="text" name="externalMentorDesignation" value="<%= i.externalMentorDesignation || '' %>" placeholder="e.g. Senior Architect" <%= !isExtRej ? 'disabled' : '' %>></label>
+                    <label class="ws-field"><span>Department / Organization</span><input type="text" name="externalMentorDepartment" value="<%= i.externalMentorDepartment || '' %>" placeholder="e.g. Partner Lab" <%= !isExtRej ? 'disabled' : '' %>></label>
+                    <label class="ws-field"><span>Official Email</span><input type="email" name="externalMentorEmail" value="<%= i.externalMentorEmail || '' %>" placeholder="mentor@organization.com" <%= !isExtRej ? 'disabled' : '' %>></label>
+                    <label class="ws-field"><span>Contact Number / WhatsApp</span><input type="text" name="externalMentorPhone" value="<%= i.externalMentorPhone || '' %>" placeholder="+91 98..." <%= !isExtRej ? 'disabled' : '' %>></label>
+                  </div>
+                </div>
+                <div class="ws-form-actions ws-inline-actions" style="grid-column:1 / -1;">
+                  <button type="submit" name="submitAction" value="save" class="ws-btn ws-btn-secondary">Save Changes</button>
+                  <button type="submit" name="submitAction" value="resubmit" class="ws-btn ws-btn-primary">Save &amp; Resubmit for Approval</button>
+                  <button type="button" class="ws-btn ws-btn-ghost" data-close-modal>Cancel</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        <% }) %>
+      <% } %>
     </div>
   </div>
 </div>
