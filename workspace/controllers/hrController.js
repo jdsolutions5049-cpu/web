@@ -1580,7 +1580,7 @@ exports.editRejectedIntern = async (req, res, next) => {
         return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent('External mentor email must be valid.')}${tabSuffix}`);
       }
     } else if (req.body.mentorUserId) {
-      const mentor = await validateEligibleEmployeeMentor(req.body.mentorUserId);
+      const mentor = await validateActiveMentorUser(req.body.mentorUserId);
       mentorUserId = mentor.id;
     }
 

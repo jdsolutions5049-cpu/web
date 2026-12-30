@@ -230,6 +230,100 @@ const test = async (name, fn) => {
     await project.destroy();
   });
 
+  await test('Phase 7: editRejectedIntern validates internal Employee mentor via validateActiveMentorUser and preserves Intern ID', async () => {
+    const { Role, UserRole, AuditLog } = require('../models');
+    const hr = await User.findOne({ where: { username: 'uat_hr' } });
+    const empMentor = await User.findOne({ where: { username: 'uat_emp' } });
+    const internRole = await Role.findOne({ where: { slug: 'intern' } });
+    const uniq = Date.now();
+    const origCode = `JDS-INT-MNT-${String(uniq).slice(-6)}`;
+
+    const u = await User.create({
+      fullName: 'Mentor Regression Intern',
+      username: `mnt_reg_${String(uniq).slice(-6)}`,
+      email: `mnt.reg.${uniq}@example.test`,
+      passwordHash: '$2b$10$dummyhash0000000000000000000000000000000000000000000',
+      status: 'pending',
+    });
+    await UserRole.create({ userId: u.id, roleId: internRole.id });
+    const intern = await require('../models').Intern.create({
+      userId: u.id,
+      internCode: origCode,
+      phone: '9800001122',
+      mode: 'Offline',
+      joiningDate: '2026-12-01',
+      mentorType: 'internal',
+      mentorUserId: null,
+      completionStatus: 'onboarding',
+      approvalStatus: 'rejected',
+      rejectionReason: 'Missing mentor',
+    });
+
+    const { editRejectedIntern } = require('../controllers/hrController');
+    const makeRes = () => {
+      const out = { redirectUrl: null };
+      out.redirect = (url) => { out.redirectUrl = url; };
+      return out;
+    };
+
+    // 1. Save Changes with valid internal Employee mentor -> stays rejected
+    const res1 = makeRes();
+    await editRejectedIntern({
+      baseUrl: '/workspace',
+      params: { id: intern.id },
+      body: {
+        fullName: 'Mentor Regression Intern Updated',
+        email: `mnt.reg.${uniq}@example.test`,
+        phone: '9800001199',
+        joiningDate: '2026-12-01',
+        endDate: '2027-03-01',
+        mode: 'Hybrid',
+        mentorType: 'internal',
+        mentorUserId: String(empMentor.id),
+        submitAction: 'save',
+      },
+      wsUser: { id: hr.id, fullName: hr.fullName, roles: ['hr'] },
+    }, res1, (e) => { throw e; });
+
+    await intern.reload();
+    assert.strictEqual(intern.approvalStatus, 'rejected');
+    assert.strictEqual(intern.internCode, origCode);
+    assert.strictEqual(Number(intern.mentorUserId), Number(empMentor.id));
+
+    // 2. Save & Resubmit with valid internal Employee mentor -> pending_approval
+    const res2 = makeRes();
+    await editRejectedIntern({
+      baseUrl: '/workspace',
+      params: { id: intern.id },
+      body: {
+        fullName: 'Mentor Regression Intern Updated',
+        email: `mnt.reg.${uniq}@example.test`,
+        phone: '9800001199',
+        joiningDate: '2026-12-01',
+        endDate: '2027-03-01',
+        mode: 'Hybrid',
+        mentorType: 'internal',
+        mentorUserId: String(empMentor.id),
+        submitAction: 'resubmit',
+      },
+      wsUser: { id: hr.id, fullName: hr.fullName, roles: ['hr'] },
+    }, res2, (e) => { throw e; });
+
+    await intern.reload();
+    await u.reload();
+    assert.strictEqual(intern.approvalStatus, 'pending_approval');
+    assert.strictEqual(intern.internCode, origCode);
+    assert.strictEqual(u.status, 'pending');
+
+    // Clean up isolated records
+    await AuditLog.destroy({ where: { targetType: 'intern', targetId: intern.id } });
+    await EmailQueue.destroy({ where: { relatedType: 'intern', relatedId: intern.id } });
+    await Notification.destroy({ where: { title: { [require('sequelize').Op.like]: `%${origCode}%` } } });
+    await intern.destroy();
+    await UserRole.destroy({ where: { userId: u.id } });
+    await u.destroy();
+  });
+
   console.log(`\nALL ${passed} PRE-DEPLOYMENT COMPLETION TESTS PASSED.`);
   await sequelize.close();
 })().catch((err) => {
