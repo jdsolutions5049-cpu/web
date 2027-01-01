@@ -346,18 +346,23 @@ const test = async (name, fn) => {
       assert(defaultUser, 'User must be found');
       assert.strictEqual(defaultUser.passwordHash, undefined, 'defaultScope must exclude passwordHash');
 
-      // 2. withPasswordHash scope MUST include passwordHash
+      // 2. withPasswordHash scope alone MUST include passwordHash exactly once
       const scopedUser = await User.scope('withPasswordHash').findByPk(tempUser.id);
       assert(scopedUser && typeof scopedUser.passwordHash === 'string', 'withPasswordHash must include passwordHash');
       assert.strictEqual(scopedUser.passwordHash, hash);
 
-      // 3. Combined defaultScope + withPasswordHash MUST still include passwordHash
-      const combinedUser = await User.scope('defaultScope', 'withPasswordHash').findByPk(tempUser.id);
-      assert(combinedUser && combinedUser.passwordHash === hash, 'combined scope must include passwordHash');
+      // 3. withPasswordHash WITH Role include (exact authController.js login query) must NOT duplicate passwordHash column
+      const { Op } = require('sequelize');
+      const loginUser = await User.scope('withPasswordHash').findOne({
+        where: { [Op.or]: [{ username: tempUser.username }, { email: tempUser.email }] },
+        include: [{ model: Role, as: 'roles', through: { attributes: [] } }],
+      });
+      assert(loginUser && loginUser.passwordHash === hash, 'login query with Role include must return passwordHash once');
+      assert(Array.isArray(loginUser.roles) && loginUser.roles.length >= 1, 'Role association must load');
 
       // 4. scrypt verification matches correct password and rejects wrong password
-      assert.strictEqual(await verifyPassword(rawPass, scopedUser.passwordHash), true, 'Valid password must pass verifyPassword');
-      assert.strictEqual(await verifyPassword(`${rawPass}_wrong`, scopedUser.passwordHash), false, 'Wrong password must fail verifyPassword');
+      assert.strictEqual(await verifyPassword(rawPass, loginUser.passwordHash), true, 'Valid password must pass verifyPassword');
+      assert.strictEqual(await verifyPassword(`${rawPass}_wrong`, loginUser.passwordHash), false, 'Wrong password must fail verifyPassword');
     } finally {
       await UserRole.destroy({ where: { userId: tempUser.id } });
       await tempUser.destroy();

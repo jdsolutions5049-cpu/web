@@ -25,9 +25,7 @@ const User = sequelize.define('User', {
     attributes: { exclude: ['passwordHash'] },
   },
   scopes: {
-    withPasswordHash: {
-      attributes: { include: ['passwordHash'] },
-    },
+    withPasswordHash: {},
   },
 });
 
