@@ -324,6 +324,46 @@ const test = async (name, fn) => {
     await u.destroy();
   });
 
+  await test('Phase 8: User defaultScope excludes passwordHash; withPasswordHash includes it and verifies scrypt login', async () => {
+    const { hashPassword, verifyPassword } = require('../services/passwordService');
+    const { Role, UserRole } = require('../models');
+    const uniq = Date.now();
+    const rawPass = `ScryptVerify!${String(uniq).slice(-6)}`;
+    const hash = await hashPassword(rawPass);
+    const saRole = await Role.findOne({ where: { slug: 'super_admin' } });
+    const tempUser = await User.create({
+      fullName: 'Auth Scope Test User',
+      username: `scope_auth_${String(uniq).slice(-6)}`,
+      email: `scope.auth.${uniq}@example.test`,
+      passwordHash: hash,
+      status: 'active',
+    });
+    if (saRole) await UserRole.create({ userId: tempUser.id, roleId: saRole.id });
+
+    try {
+      // 1. Default query MUST exclude passwordHash
+      const defaultUser = await User.findByPk(tempUser.id);
+      assert(defaultUser, 'User must be found');
+      assert.strictEqual(defaultUser.passwordHash, undefined, 'defaultScope must exclude passwordHash');
+
+      // 2. withPasswordHash scope MUST include passwordHash
+      const scopedUser = await User.scope('withPasswordHash').findByPk(tempUser.id);
+      assert(scopedUser && typeof scopedUser.passwordHash === 'string', 'withPasswordHash must include passwordHash');
+      assert.strictEqual(scopedUser.passwordHash, hash);
+
+      // 3. Combined defaultScope + withPasswordHash MUST still include passwordHash
+      const combinedUser = await User.scope('defaultScope', 'withPasswordHash').findByPk(tempUser.id);
+      assert(combinedUser && combinedUser.passwordHash === hash, 'combined scope must include passwordHash');
+
+      // 4. scrypt verification matches correct password and rejects wrong password
+      assert.strictEqual(await verifyPassword(rawPass, scopedUser.passwordHash), true, 'Valid password must pass verifyPassword');
+      assert.strictEqual(await verifyPassword(`${rawPass}_wrong`, scopedUser.passwordHash), false, 'Wrong password must fail verifyPassword');
+    } finally {
+      await UserRole.destroy({ where: { userId: tempUser.id } });
+      await tempUser.destroy();
+    }
+  });
+
   console.log(`\nALL ${passed} PRE-DEPLOYMENT COMPLETION TESTS PASSED.`);
   await sequelize.close();
 })().catch((err) => {
