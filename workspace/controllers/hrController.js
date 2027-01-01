@@ -244,6 +244,30 @@ const onboardInternTransaction = async ({
 
   const isExternalMentor = mentorType === 'external' && Boolean(String(externalMentorName || '').trim());
   const activeInternalMentor = !isExternalMentor && mentorUserId ? await validateActiveMentorUser(mentorUserId) : null;
+  if (departmentId) {
+    const dept = await Department.findOne({ where: { id: Number(departmentId), isActive: true }, attributes: ['id'] });
+    if (!dept) {
+      const err = new Error('Selected department is invalid or inactive.');
+      err.status = 400;
+      throw err;
+    }
+  }
+  if (batchId) {
+    const batch = await Batch.findByPk(Number(batchId), { attributes: ['id'] });
+    if (!batch) {
+      const err = new Error('Selected batch is invalid or not found.');
+      err.status = 400;
+      throw err;
+    }
+  }
+  if (designationId) {
+    const des = await Designation.findOne({ where: { id: Number(designationId), isActive: true }, attributes: ['id'] });
+    if (!des) {
+      const err = new Error('Selected position / designation is invalid or inactive.');
+      err.status = 400;
+      throw err;
+    }
+  }
   const canonicalDesig = await resolveCanonicalDesignation({ designationId, positionTitle, fallbackTitle: 'Intern' });
   const computedDuration = computeDurationLabel(joiningDate, endDate, durationLabel);
 
@@ -1041,6 +1065,11 @@ exports.listInterns = async (req, res, next) => {
       progressMap[uid] = computeTaskTrackingSummary(tasksByInternUser.get(Number(uid)) || []);
     }
 
+    const formDraft = req.session?.hrInternDraft || null;
+    if (req.session && req.session.hrInternDraft) {
+      delete req.session.hrInternDraft;
+    }
+
     res.render('hr/interns', {
       title: isMentorOnly ? 'Assigned Interns' : 'Intern Management',
       interns,
@@ -1056,6 +1085,7 @@ exports.listInterns = async (req, res, next) => {
       activeTab,
       tabCounts: { active: activeCount, pending: pendingCount, completed: completedCount, converted: convertedCount },
       convertedEmployeeByUser,
+      formDraft,
       notice: req.query.notice ? String(req.query.notice) : null,
       error: req.query.error ? String(req.query.error) : null,
     });
@@ -1070,9 +1100,65 @@ exports.createIntern = async (req, res, next) => {
   const email = String(req.body.email || '').trim().toLowerCase().slice(0, 254);
   const phone = String(req.body.phone || '').trim().slice(0, 32);
   const joiningDate = String(req.body.joiningDate || '').trim();
+  const endDate = String(req.body.endDate || '').trim() || null;
+  const mentorType = req.body.mentorType === 'external' ? 'external' : 'internal';
+  const externalMentorName = String(req.body.externalMentorName || '').trim().slice(0, 120);
+  const externalMentorEmail = String(req.body.externalMentorEmail || '').trim().toLowerCase().slice(0, 254);
+  const mode = ['Online', 'Offline', 'Hybrid'].includes(req.body.mode) ? req.body.mode : 'Offline';
 
-  if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || phone.length < 7 || !joiningDate) {
-    return res.redirect(`${basePath}/hr/interns?error=Full+name,+valid+email,+phone,+and+joining+date+are+required.`);
+  const draft = {
+    fullName,
+    email,
+    phone,
+    joiningDate,
+    endDate: endDate || '',
+    domainId: req.body.domainId ? String(req.body.domainId) : '',
+    newDomainName: String(req.body.newDomainName || '').trim().slice(0, 100),
+    departmentId: req.body.departmentId ? String(req.body.departmentId) : '',
+    designationId: req.body.designationId ? String(req.body.designationId) : '',
+    batchId: req.body.batchId ? String(req.body.batchId) : '',
+    mode,
+    college: String(req.body.college || '').trim().slice(0, 160),
+    durationLabel: String(req.body.durationLabel || '').trim().slice(0, 60),
+    mentorType,
+    mentorUserId: req.body.mentorUserId ? String(req.body.mentorUserId) : '',
+    externalMentorName,
+    externalMentorDesignation: String(req.body.externalMentorDesignation || '').trim().slice(0, 120),
+    externalMentorDepartment: String(req.body.externalMentorDepartment || '').trim().slice(0, 120),
+    externalMentorEmail,
+    externalMentorPhone: String(req.body.externalMentorPhone || '').trim().slice(0, 32),
+  };
+
+  const failRedirect = (message) => {
+    if (req.session) req.session.hrInternDraft = draft;
+    return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent(message)}`);
+  };
+
+  if (!fullName || fullName.length < 2) {
+    return failRedirect('Full Name is required (minimum 2 characters).');
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return failRedirect('Please enter a valid Email address.');
+  }
+  if (phone.length < 7) {
+    return failRedirect('Please enter a valid Phone number (minimum 7 characters).');
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(joiningDate)) {
+    return failRedirect('Please select a valid Joining Date (YYYY-MM-DD).');
+  }
+  if (endDate && !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+    return failRedirect('End Date must be a valid YYYY-MM-DD date.');
+  }
+  if (endDate && endDate < joiningDate) {
+    return failRedirect('End Date must be on or after the Joining Date.');
+  }
+  if (mentorType === 'external') {
+    if (!externalMentorName) {
+      return failRedirect('External Mentor Full Name is required when Option B is selected.');
+    }
+    if (externalMentorEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(externalMentorEmail)) {
+      return failRedirect('Please enter a valid Official Email for the external mentor.');
+    }
   }
 
   try {
@@ -1080,29 +1166,29 @@ exports.createIntern = async (req, res, next) => {
       fullName,
       email,
       phone,
-      college: String(req.body.college || '').trim().slice(0, 160),
+      college: draft.college,
       degree: String(req.body.degree || '').trim().slice(0, 100),
       branch: String(req.body.branch || '').trim().slice(0, 100),
       academicYear: String(req.body.academicYear || '').trim().slice(0, 40),
       city: String(req.body.city || '').trim().slice(0, 100),
       domainId: req.body.domainId ? Number(req.body.domainId) : null,
-      newDomainName: req.body.newDomainName,
+      newDomainName: draft.newDomainName,
       newDomainCategory: req.body.newDomainCategory,
       departmentId: req.body.departmentId ? Number(req.body.departmentId) : null,
       designationId: req.body.designationId ? Number(req.body.designationId) : null,
       positionTitle: String(req.body.positionTitle || '').trim().slice(0, 120) || null,
       batchId: req.body.batchId ? Number(req.body.batchId) : null,
-      mentorUserId: req.body.mentorUserId ? Number(req.body.mentorUserId) : null,
-      mentorType: req.body.mentorType === 'external' ? 'external' : 'internal',
-      externalMentorName: req.body.externalMentorName,
-      externalMentorDesignation: req.body.externalMentorDesignation,
-      externalMentorDepartment: req.body.externalMentorDepartment,
-      externalMentorEmail: req.body.externalMentorEmail,
-      externalMentorPhone: req.body.externalMentorPhone,
-      mode: ['Online', 'Offline', 'Hybrid'].includes(req.body.mode) ? req.body.mode : 'Offline',
-      durationLabel: String(req.body.durationLabel || '').trim().slice(0, 60),
+      mentorUserId: mentorType === 'internal' && req.body.mentorUserId ? Number(req.body.mentorUserId) : null,
+      mentorType,
+      externalMentorName: mentorType === 'external' ? externalMentorName : null,
+      externalMentorDesignation: mentorType === 'external' ? draft.externalMentorDesignation : null,
+      externalMentorDepartment: mentorType === 'external' ? draft.externalMentorDepartment : null,
+      externalMentorEmail: mentorType === 'external' ? externalMentorEmail : null,
+      externalMentorPhone: mentorType === 'external' ? draft.externalMentorPhone : null,
+      mode,
+      durationLabel: draft.durationLabel,
       joiningDate,
-      endDate: String(req.body.endDate || '').trim() || null,
+      endDate,
       actorUserId: req.wsUser.id,
     });
 
@@ -1115,10 +1201,11 @@ exports.createIntern = async (req, res, next) => {
       details: { internCode: intern.internCode, userId: user.id, approvalStatus: 'pending_approval' },
     });
 
-    res.redirect(`${basePath}/hr/interns?notice=${encodeURIComponent(`Intern ${intern.internCode} created and submitted for Super Admin approval.`)}`);
+    if (req.session && req.session.hrInternDraft) delete req.session.hrInternDraft;
+    res.redirect(`${basePath}/hr/interns?tab=pending&notice=${encodeURIComponent(`Intern ${intern.internCode} created and submitted for Super Admin approval.`)}`);
   } catch (error) {
     if (error.status === 409 || error.status === 400) {
-      return res.redirect(`${basePath}/hr/interns?error=${encodeURIComponent(error.message)}`);
+      return failRedirect(error.message);
     }
     next(error);
   }

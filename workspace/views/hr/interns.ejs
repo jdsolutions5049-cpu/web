@@ -14,75 +14,76 @@
             <h2>Register Intern for Super Admin Approval</h2>
             <p>Generates a unique Intern ID (JDS-INT-YYYY-0001). Account activates only after Super Admin approval.</p>
           </div>
+          <% const fd = typeof formDraft !== 'undefined' && formDraft ? formDraft : {}; const fdIsExt = fd.mentorType === 'external'; %>
           <form method="post" action="<%= wsBasePath %>/hr/interns" class="ws-form-grid">
             <input type="hidden" name="_csrf" value="<%= wsCsrfToken %>">
-            <label class="ws-field"><span>Full Name *</span><input type="text" name="fullName" required></label>
-            <label class="ws-field"><span>Email *</span><input type="email" name="email" required></label>
-            <label class="ws-field"><span>Phone *</span><input type="text" name="phone" required></label>
-            <label class="ws-field"><span>Joining Date *</span><input type="date" name="joiningDate" required></label>
-            <label class="ws-field"><span>End Date</span><input type="date" name="endDate"></label>
+            <label class="ws-field"><span>Full Name *</span><input type="text" name="fullName" value="<%= fd.fullName || '' %>" required></label>
+            <label class="ws-field"><span>Email *</span><input type="email" name="email" value="<%= fd.email || '' %>" required></label>
+            <label class="ws-field"><span>Phone *</span><input type="text" name="phone" value="<%= fd.phone || '' %>" required></label>
+            <label class="ws-field"><span>Joining Date *</span><input type="date" name="joiningDate" value="<%= fd.joiningDate || '' %>" required></label>
+            <label class="ws-field"><span>End Date</span><input type="date" name="endDate" value="<%= fd.endDate || '' %>"></label>
             <label class="ws-field">
               <span>Active Domain</span>
               <select name="domainId">
                 <option value="">Select domain</option>
-                <% domains.forEach((d) => { %><option value="<%= d.id %>"><%= d.name %></option><% }) %>
+                <% domains.forEach((d) => { %><option value="<%= d.id %>" <%= String(fd.domainId || '') === String(d.id) ? 'selected' : '' %>><%= d.name %></option><% }) %>
               </select>
             </label>
-            <label class="ws-field"><span>Or Add New Domain</span><input type="text" name="newDomainName" placeholder="e.g. Cloud Security"></label>
+            <label class="ws-field"><span>Or Add New Domain</span><input type="text" name="newDomainName" value="<%= fd.newDomainName || '' %>" placeholder="e.g. Cloud Security"></label>
             <label class="ws-field">
               <span>Department</span>
               <select name="departmentId">
                 <option value="">Unassigned</option>
-                <% departments.forEach((dp) => { %><option value="<%= dp.id %>"><%= dp.name %></option><% }) %>
+                <% departments.forEach((dp) => { %><option value="<%= dp.id %>" <%= String(fd.departmentId || '') === String(dp.id) ? 'selected' : '' %>><%= dp.name %></option><% }) %>
               </select>
             </label>
             <label class="ws-field">
               <span>Position / Track</span>
               <select name="designationId">
                 <option value="">Default (Intern)</option>
-                <% (designations || []).forEach((des) => { %><option value="<%= des.id %>"><%= des.name %></option><% }) %>
+                <% (designations || []).forEach((des) => { %><option value="<%= des.id %>" <%= String(fd.designationId || '') === String(des.id) ? 'selected' : '' %>><%= des.name %></option><% }) %>
               </select>
             </label>
             <label class="ws-field">
               <span>Batch</span>
               <select name="batchId">
                 <option value="">Select batch</option>
-                <% batches.forEach((b) => { %><option value="<%= b.id %>"><%= b.name %> (<%= b.batchCode %>)</option><% }) %>
+                <% batches.forEach((b) => { %><option value="<%= b.id %>" <%= String(fd.batchId || '') === String(b.id) ? 'selected' : '' %>><%= b.name %> (<%= b.batchCode %>)</option><% }) %>
               </select>
             </label>
             <label class="ws-field">
               <span>Mode</span>
               <select name="mode">
-                <option value="Offline">Offline</option>
-                <option value="Online">Online</option>
-                <option value="Hybrid">Hybrid</option>
+                <option value="Offline" <%= (!fd.mode || fd.mode === 'Offline') ? 'selected' : '' %>>Offline</option>
+                <option value="Online" <%= fd.mode === 'Online' ? 'selected' : '' %>>Online</option>
+                <option value="Hybrid" <%= fd.mode === 'Hybrid' ? 'selected' : '' %>>Hybrid</option>
               </select>
             </label>
-            <label class="ws-field"><span>College</span><input type="text" name="college"></label>
-            <label class="ws-field"><span>Duration</span><input type="text" name="durationLabel" placeholder="e.g. 6 Months"></label>
+            <label class="ws-field"><span>College</span><input type="text" name="college" value="<%= fd.college || '' %>"></label>
+            <label class="ws-field"><span>Duration</span><input type="text" name="durationLabel" value="<%= fd.durationLabel || '' %>" placeholder="e.g. 6 Months"></label>
             <div class="ws-mentor-section" data-mentor-form style="grid-column:1 / -1;border:1px solid var(--ws-border, #d8e8ee);border-radius:8px;padding:12px;background:var(--ws-surface-alt, #f8fbfd);">
               <label class="ws-field" style="max-width:340px;">
                 <span>Mentor Type</span>
                 <select name="mentorType" data-mentor-type>
-                  <option value="internal" selected>Option A: Internal / Existing Employee Mentor</option>
-                  <option value="external">Option B: External / Manual Mentor</option>
+                  <option value="internal" <%= !fdIsExt ? 'selected' : '' %>>Option A: Internal / Existing Employee Mentor</option>
+                  <option value="external" <%= fdIsExt ? 'selected' : '' %>>Option B: External / Manual Mentor</option>
                 </select>
               </label>
-              <div class="ws-form-grid" data-mentor-option="internal" style="margin-top:10px;">
+              <div class="ws-form-grid" data-mentor-option="internal" <%= fdIsExt ? 'hidden style="display:none;margin-top:10px;"' : 'style="margin-top:10px;"' %>>
                 <label class="ws-field">
                   <span>Select Existing Employee Mentor</span>
-                  <select name="mentorUserId">
+                  <select name="mentorUserId" <%= fdIsExt ? 'disabled' : '' %>>
                     <option value="">Unassigned</option>
-                    <% mentors.forEach((m) => { %><option value="<%= m.id %>"><%= m.fullName %></option><% }) %>
+                    <% mentors.forEach((m) => { %><option value="<%= m.id %>" <%= String(fd.mentorUserId || '') === String(m.id) ? 'selected' : '' %>><%= m.fullName %></option><% }) %>
                   </select>
                 </label>
               </div>
-              <div class="ws-form-grid" data-mentor-option="external" hidden style="display:none;margin-top:10px;">
-                <label class="ws-field"><span>Mentor Full Name *</span><input type="text" name="externalMentorName" placeholder="Full name" disabled></label>
-                <label class="ws-field"><span>Designation / Position</span><input type="text" name="externalMentorDesignation" placeholder="e.g. Senior Architect" disabled></label>
-                <label class="ws-field"><span>Department / Organization</span><input type="text" name="externalMentorDepartment" placeholder="e.g. Partner Lab" disabled></label>
-                <label class="ws-field"><span>Official Email</span><input type="email" name="externalMentorEmail" placeholder="mentor@organization.com" disabled></label>
-                <label class="ws-field"><span>Contact Number / WhatsApp</span><input type="text" name="externalMentorPhone" placeholder="+91 98..." disabled></label>
+              <div class="ws-form-grid" data-mentor-option="external" <%= !fdIsExt ? 'hidden style="display:none;margin-top:10px;"' : 'style="margin-top:10px;"' %>>
+                <label class="ws-field"><span>Mentor Full Name *</span><input type="text" name="externalMentorName" value="<%= fd.externalMentorName || '' %>" placeholder="Full name" <%= !fdIsExt ? 'disabled' : 'required' %>></label>
+                <label class="ws-field"><span>Designation / Position</span><input type="text" name="externalMentorDesignation" value="<%= fd.externalMentorDesignation || '' %>" placeholder="e.g. Senior Architect" <%= !fdIsExt ? 'disabled' : '' %>></label>
+                <label class="ws-field"><span>Department / Organization</span><input type="text" name="externalMentorDepartment" value="<%= fd.externalMentorDepartment || '' %>" placeholder="e.g. Partner Lab" <%= !fdIsExt ? 'disabled' : '' %>></label>
+                <label class="ws-field"><span>Official Email</span><input type="email" name="externalMentorEmail" value="<%= fd.externalMentorEmail || '' %>" placeholder="mentor@organization.com" <%= !fdIsExt ? 'disabled' : '' %>></label>
+                <label class="ws-field"><span>Contact Number / WhatsApp</span><input type="text" name="externalMentorPhone" value="<%= fd.externalMentorPhone || '' %>" placeholder="+91 98..." <%= !fdIsExt ? 'disabled' : '' %>></label>
               </div>
             </div>
             <div class="ws-form-actions"><button type="submit" class="ws-btn ws-btn-primary">Submit Intern for Approval</button></div>
