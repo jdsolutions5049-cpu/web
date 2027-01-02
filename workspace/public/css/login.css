@@ -1,0 +1,705 @@
+/* JD WorkSpace — Split-Screen Enterprise Login Stylesheet (CSP-safe, isolated from dashboards) */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: #111827;
+  background: #ffffff;
+  -webkit-font-smoothing: antialiased;
+}
+
+.jdl-page {
+  display: grid;
+  grid-template-columns: minmax(380px, 42%) 1fr;
+  min-height: 100vh;
+  width: 100%;
+  overflow-x: hidden;
+  background: #ffffff;
+}
+
+/* ==================== LEFT PANEL (WHITE) ==================== */
+.jdl-left {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 40px 44px;
+  background: #ffffff;
+}
+
+.jdl-left-inner {
+  width: 100%;
+  max-width: 390px;
+}
+
+.jdl-logo-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 22px;
+}
+
+.jdl-logo {
+  width: 180px;
+  max-width: 100%;
+  height: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.jdl-heading {
+  margin: 0 0 8px;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #0b1224;
+  line-height: 1.15;
+}
+
+.jdl-subtitle {
+  margin: 0 0 24px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: #5b6476;
+}
+
+/* Alerts */
+.jdl-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  margin-bottom: 18px;
+}
+
+.jdl-alert-error {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.jdl-alert-success {
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.jdl-alert i {
+  font-size: 15px;
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+/* Form */
+.jdl-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.jdl-input-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.jdl-input-icon {
+  position: absolute;
+  left: 15px;
+  color: #6b7280;
+  font-size: 16px;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+}
+
+.jdl-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px 0 44px;
+  font-family: inherit;
+  font-size: 14.5px;
+  color: #111827;
+  background: #f9fafb;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+  outline: none;
+}
+
+.jdl-input-password {
+  padding-right: 46px;
+}
+
+.jdl-input::placeholder {
+  color: #8b94a5;
+}
+
+.jdl-input:focus {
+  background: #ffffff;
+  border-color: #5b21b6;
+  box-shadow: 0 0 0 3.5px rgba(91, 33, 182, 0.12);
+}
+
+.jdl-pw-toggle {
+  position: absolute;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.jdl-pw-toggle:hover {
+  color: #4c1d95;
+  background: rgba(76, 29, 149, 0.08);
+}
+
+.jdl-pw-toggle:focus-visible {
+  outline: 2px solid #5b21b6;
+  outline-offset: 1px;
+}
+
+.jdl-meta-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin-top: -2px;
+}
+
+.jdl-forgot-link {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #5b21b6;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.jdl-forgot-link:hover {
+  color: #4c1d95;
+  text-decoration: underline;
+}
+
+.jdl-submit-btn {
+  margin-top: 4px;
+  height: 50px;
+  width: 100%;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ff6a00 0%, #f97316 100%);
+  color: #ffffff;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 10px 24px -6px rgba(249, 115, 22, 0.5);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.jdl-submit-btn:hover {
+  filter: brightness(1.03);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px -6px rgba(249, 115, 22, 0.58);
+}
+
+.jdl-submit-btn:active {
+  transform: translateY(0);
+}
+
+.jdl-submit-btn:focus-visible {
+  outline: 3px solid rgba(249, 115, 22, 0.4);
+  outline-offset: 2px;
+}
+
+.jdl-support-card {
+  margin-top: 28px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f5f3ff 0%, #eef2ff 100%);
+  border: 1px solid #e4ddfe;
+}
+
+.jdl-support-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(91, 33, 182, 0.1);
+  color: #5b21b6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.jdl-support-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.jdl-support-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e1b4b;
+}
+
+.jdl-support-link {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #5b21b6;
+  text-decoration: none;
+  word-break: break-word;
+}
+
+.jdl-support-link:hover {
+  text-decoration: underline;
+}
+
+/* ==================== RIGHT PANEL (DEEP INDIGO / VIOLET) ==================== */
+.jdl-right {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 52px 56px 52px 84px;
+  background:
+    radial-gradient(circle at 92% 10%, rgba(255, 115, 29, 0.92) 0%, rgba(255, 115, 29, 0.25) 20%, transparent 45%),
+    radial-gradient(circle at 80% 88%, rgba(249, 115, 22, 0.55) 0%, transparent 40%),
+    radial-gradient(circle at 22% 14%, rgba(124, 58, 237, 0.58) 0%, transparent 42%),
+    linear-gradient(140deg, #1b0f4f 0%, #2a146b 46%, #3f1d8c 78%, #211056 100%);
+  color: #ffffff;
+  overflow: hidden;
+  border-top-left-radius: 56px;
+  border-bottom-left-radius: 56px;
+  box-shadow: -18px 0 48px rgba(27, 15, 79, 0.16);
+}
+
+.jdl-right::before {
+  content: '';
+  position: absolute;
+  inset: -40% -20% auto auto;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(167, 139, 250, 0.24) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.jdl-right-inner {
+  position: relative;
+  z-index: 2;
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.jdl-brand-title {
+  margin: 0 0 6px;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-size: clamp(34px, 3.6vw, 48px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  color: #ffffff;
+}
+
+.jdl-accent {
+  color: #ff9f1c;
+}
+
+.jdl-brand-sub {
+  margin: 0 0 18px;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-size: clamp(18px, 1.8vw, 23px);
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.jdl-accent-bar {
+  width: 64px;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff7a18 0%, #ffb703 100%);
+  margin-bottom: 18px;
+}
+
+.jdl-brand-desc {
+  margin: 0 0 34px;
+  max-width: 470px;
+  font-size: 15.5px;
+  line-height: 1.58;
+  color: rgba(238, 235, 255, 0.86);
+}
+
+/* Showcase row: 4 highlights + CSS Laptop Mockup */
+.jdl-showcase {
+  display: grid;
+  grid-template-columns: minmax(190px, 225px) 1fr;
+  gap: 28px;
+  align-items: center;
+}
+
+.jdl-features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.jdl-feature-item {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.jdl-feature-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(8px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  color: #ffffff;
+  flex-shrink: 0;
+  box-shadow: 0 8px 20px rgba(15, 8, 46, 0.28);
+}
+
+.jdl-feature-label {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #f8f7ff;
+}
+
+/* Pure CSS Laptop Mockup (generic illustrative UI — no fake company stats) */
+.jdl-laptop {
+  position: relative;
+  width: 100%;
+  max-width: 455px;
+  justify-self: end;
+}
+
+.jdl-laptop-lid {
+  background: linear-gradient(165deg, #2d2648 0%, #151029 100%);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-radius: 16px 16px 6px 6px;
+  padding: 9px;
+  box-shadow:
+    0 24px 55px rgba(10, 4, 34, 0.55),
+    0 0 60px rgba(167, 139, 250, 0.25);
+}
+
+.jdl-laptop-screen {
+  border-radius: 9px;
+  overflow: hidden;
+  background: #f5f7fb;
+  color: #1e1b4b;
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  min-height: 222px;
+}
+
+.jdl-mock-side {
+  background: linear-gradient(180deg, #24125c 0%, #3b1c8c 100%);
+  padding: 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.jdl-mock-brand {
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.jdl-mock-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff9f1c;
+  display: inline-block;
+}
+
+.jdl-mock-nav {
+  height: 16px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.jdl-mock-nav.is-active {
+  background: rgba(255, 159, 28, 0.34);
+  border-left: 2px solid #ff9f1c;
+}
+
+.jdl-mock-main {
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.jdl-mock-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.jdl-mock-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #1e1b4b;
+}
+
+.jdl-mock-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #5b21b6, #8b5cf6);
+  color: #fff;
+  font-size: 8px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.jdl-mock-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.jdl-mock-kpi {
+  border-radius: 8px;
+  padding: 7px 8px;
+  background: #ffffff;
+  border: 1px solid #e7eaf3;
+}
+
+.jdl-mock-kpi.is-purple {
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+}
+
+.jdl-mock-kpi.is-orange {
+  background: #fff7ed;
+  border-color: #fed7aa;
+}
+
+.jdl-mock-kpi-label {
+  display: block;
+  font-size: 7.5px;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.jdl-mock-kpi-bar {
+  height: 8px;
+  width: 62%;
+  border-radius: 4px;
+  background: #3b82f6;
+  opacity: 0.7;
+}
+
+.jdl-mock-kpi.is-purple .jdl-mock-kpi-bar {
+  background: #7c3aed;
+}
+
+.jdl-mock-kpi.is-orange .jdl-mock-kpi-bar {
+  background: #f97316;
+}
+
+.jdl-mock-panels {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 8px;
+  flex: 1;
+}
+
+.jdl-mock-card {
+  background: #ffffff;
+  border: 1px solid #e7eaf3;
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.jdl-mock-card-head {
+  font-size: 7.8px;
+  font-weight: 700;
+  color: #334155;
+}
+
+.jdl-mock-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 58px;
+  padding-top: 4px;
+}
+
+.jdl-mock-bar {
+  flex: 1;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, #8b5cf6 0%, #5b21b6 100%);
+  opacity: 0.85;
+}
+
+.jdl-mock-bar.b1 { height: 36%; }
+.jdl-mock-bar.b2 { height: 55%; }
+.jdl-mock-bar.b3 { height: 48%; }
+.jdl-mock-bar.b4 { height: 74%; }
+.jdl-mock-bar.b5 { height: 64%; }
+.jdl-mock-bar.b6 { height: 92%; background: linear-gradient(180deg, #fb923c 0%, #f97316 100%); }
+
+.jdl-mock-line {
+  height: 8px;
+  border-radius: 4px;
+  background: #eef2ff;
+}
+
+.jdl-mock-line.w90 { width: 90%; }
+.jdl-mock-line.w75 { width: 75%; }
+.jdl-mock-line.w82 { width: 82%; }
+.jdl-mock-line.w65 { width: 65%; }
+
+.jdl-laptop-base {
+  height: 11px;
+  width: 108%;
+  margin-left: -4%;
+  border-radius: 2px 2px 12px 12px;
+  background: linear-gradient(180deg, #cbd5e1 0%, #64748b 65%, #334155 100%);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.jdl-laptop-notch {
+  width: 68px;
+  height: 4px;
+  margin: 0 auto;
+  border-radius: 0 0 6px 6px;
+  background: #475569;
+}
+
+/* ==================== RESPONSIVE ==================== */
+@media (max-width: 1140px) {
+  .jdl-right {
+    padding: 44px 36px 44px 52px;
+    border-top-left-radius: 40px;
+    border-bottom-left-radius: 40px;
+  }
+
+  .jdl-showcase {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .jdl-features {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .jdl-laptop {
+    justify-self: center;
+    max-width: 440px;
+  }
+}
+
+@media (max-width: 860px) {
+  .jdl-page {
+    grid-template-columns: 1fr;
+  }
+
+  .jdl-left {
+    order: 1;
+    padding: 36px 24px 32px;
+  }
+
+  .jdl-right {
+    order: 2;
+    border-radius: 32px 32px 0 0;
+    padding: 36px 24px 44px;
+    box-shadow: 0 -10px 32px rgba(27, 15, 79, 0.14);
+  }
+
+  .jdl-brand-desc {
+    margin-bottom: 24px;
+  }
+
+  .jdl-features {
+    grid-template-columns: 1fr;
+  }
+
+  .jdl-laptop-screen {
+    grid-template-columns: 58px 1fr;
+    min-height: 190px;
+  }
+}
+
+@media (max-width: 440px) {
+  .jdl-logo {
+    width: 150px;
+  }
+
+  .jdl-heading {
+    font-size: 26px;
+  }
+
+  .jdl-mock-panels {
+    grid-template-columns: 1fr;
+  }
+
+  .jdl-mock-side {
+    display: none;
+  }
+
+  .jdl-laptop-screen {
+    grid-template-columns: 1fr;
+  }
+}
